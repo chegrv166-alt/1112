@@ -189,7 +189,7 @@ namespace Oprich
             var p=game.At(i);
             if(p!=null){selected=p.Person;action=p.Action;}
             else {
-                action=0;
+                action=game.See(i).Orders.First(o=>!o.Agent.HasValue).Id;
                 if(S.Plans.Count==2)selected=-1;
                 else if(game.Free(who))selected=who;
                 else if(!game.Free(selected))selected=game.Roster().Where(game.Free).DefaultIfEmpty(-1).First();
@@ -206,6 +206,13 @@ namespace Oprich
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
             selected=(caseId<0&&selected==id)?-1:id;
+            if(caseId>=0){
+                var task=game.See(caseId);
+                if(!task.Find(action).Allows(id)){
+                    action=task.Orders.First(o=>!o.Agent.HasValue).Id;
+                    Tell("Личный приказ снят. Выбери поручение для нового посланника.");
+                }
+            }
             Reveal(id);
             if(caseId<0&&selected>=0)Tell(game.Agent(id).Name+"   ·   Выбери дело на карте");
         }
@@ -257,7 +264,16 @@ namespace Oprich
                     break;
                 case "unwrite":game.Accept(null);Save();Show("");break;
                 case "person":Choose(n);break;
-                case "order":action=n;break;
+                case "order":
+                    if(caseId<0 || game.At(caseId)!=null || S.Plans.Count==2)break;
+                    var order=game.See(caseId).Find(n);
+                    if(order==null)break;
+                    if(order.Agent.HasValue){
+                        if(!game.Free(order.Agent.Value))break;
+                        selected=order.Agent.Value;
+                        Reveal(selected);
+                    }
+                    action=n;break;
                 case "send":
                     if(game.Send(caseId,action,selected)){
                         string t=game.Agent(selected).Name+"   ·   "+game.Town(caseId).Name+"   ·   Поручение принято";
@@ -266,7 +282,11 @@ namespace Oprich
                     } break;
                 case "undo":
                     var p=game.At(n);
-                    if(p!=null){S.Plans.Remove(p);OpenCase(n,p.Person);action=p.Action;Save();}
+                    if(p!=null){
+                        S.Plans.Remove(p);OpenCase(n,p.Person);
+                        if(game.See(n).Find(p.Action)!=null)action=p.Action;
+                        Save();
+                    }
                     break;
                 case "summary":case "menu":case "vow":case "restart":Show(parts[0]);break;
                 case "company":OpenRoll();break;

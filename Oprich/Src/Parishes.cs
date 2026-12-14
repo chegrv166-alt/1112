@@ -23,10 +23,9 @@ namespace Oprich
     public class Gazette
     {
         public Hearing[][] Duties;
-        public string[][] Marks;
         public void Check(Campaign book)
         {
-            if(Duties.Length!=2 || Marks.Length!=book.Days.Length*3 || Marks.Any(a=>a.Length!=4))
+            if(Duties.Length!=2)
                 throw new InvalidDataException("Проверьте число местных дел и исходов.");
             for(int z=0;z<2;z++){
                 if(Duties[z].Length!=book.Days.Length)throw new InvalidDataException("Не хватает местных дел.");
@@ -91,10 +90,10 @@ namespace Oprich
                 var past=S.History[d];
                 for(int i=0;i<3;i++){
                     var c=See(i,d);var p=past.Plans.FirstOrDefault(x=>x.Case==i);
-                    int kind=p==null?3:p.Action;
-                    yield return new Trace{Day=d+1,Town=c.Town,Kind=kind,Case=c.Name,
-                        Caption=Book.Gazette.Marks[3*d+i][kind],Action=p==null?"Без приказа":Agent(p.Person).Name+" · "+c.Orders[kind].Name,
-                        Delta=p==null?c.Omit:Sum(c.Orders[kind].Cost,Agent(p.Person).Bonus)};
+                    var order=p==null?null:c.Recorded(p.Action);
+                    yield return new Trace{Day=d+1,Town=c.Town,Kind=p==null?3:order.Kind,Case=c.Name,
+                        Caption=p==null?c.OmitMark:order.Mark,Action=p==null?"Без приказа":Agent(p.Person).Name+" · "+order.Name,
+                        Delta=p==null?c.Omit:Impact(p,d)};
                 }
                 if(past.Writ!=null){
                     var local=Local(past.Writ.Zone,d);

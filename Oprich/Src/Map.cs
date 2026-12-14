@@ -78,16 +78,12 @@ namespace Oprich
             {
                 double w=unit*(i==0||i==3?1.2:i==4?1.1:1);
                 Line(x,17,x,65,Edge,1,145);
-                int n=S.Values[i];bool alarm=i==3?n>=76:i<3&&n<21;
-                int col=alarm?Red:i>=3?0xe2a971:Gold;
+                int n=S.Values[i],col=StandingColor(i,n);
                 Icon(Signs[i],x+13,23,36,col);
-                double l=x+57,span=w-73;
-                string num=n+(i==4?" / "+game.Book.Goal:"");
-                T(Stats[i],l,22,17,Paper,span-Measure(num,21)-4);
-                T(num,l,17,21,alarm?Red:Light,span,2);
-                Box(l,52,span,5,0x473b2c);
-                Wash(l,52,Math.Max(.1,span*Math.Min(1,n/(i==4?(double)game.Book.Goal:100))),5,col,alarm?0x9c3023:0xa98247);
-                Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+n+". "+Warnings[i]);
+                double l=x+57,span=w-67;
+                T(Stats[i],l,15,16,Paper,span);
+                T(Standing(i,n),l,38,19,col,span);
+                Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+Standing(i,n)+". "+Warnings[i]);
                 x+=w;
             }
             Line(x,17,x,65,Edge);
@@ -154,7 +150,7 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.See(p.Case).Orders[p.Action].Name;
+                string note=p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;

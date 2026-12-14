@@ -62,7 +62,7 @@ namespace Oprich
                     Add("look:"+job.Person,dx,y+70,65,65,"Послужной список");
                     T(game.Agent(job.Person).FullName,dx+80,y+78,23,Light,cw-80);
                     T(town.Far?"Дальний путь":"Вернётся к утру",dx+80,y+110,16,Muted);
-                    T(c.Orders[job.Action].Name,dx,y+158,21,Light,cw);
+                    T(game.Chosen(job).Name,dx,y+158,21,Light,cw);
                     Values(game.Impact(job),dx,y+196,cw);
                     Para("Приказ можно отменить до вечернего доклада.",dx,y+237,cw,17,Muted);
                     Button("undo:"+i,"Отозвать поручение",dx,y+290,cw,45,0,"back");
@@ -76,32 +76,50 @@ namespace Oprich
                 Button(S.Plans.Count==2?"summary":"close",S.Plans.Count==2?"Сверить поручения":"Вернуться к карте",x+20,y+372,w-40,55,1);
                 return;
             }
-            Cap(selected<0?"Выбери приказ":"С учётом опричника",dx,y+21);
-            for(int j=0;j<3;j++)
+            Cap("Выбери приказ",dx,y+18);
+            double step=Math.Min(102,264.0/c.Orders.Length);
+            for(int j=0;j<c.Orders.Length;j++)
             {
-                string cmd="order:"+j;bool pick=j==action,rite=j==2;
-                double yy=y+58+83*j;
-                int col=rite?Red:Gold;
-                Box(dx-5,yy,cw+6,76,pick?(rite?0x562820:0x493622):Hot(cmd)?0x403326:0x2d251e);
-                if(pick)Box(dx-5,yy,4,76,col);
-                Line(dx-4,yy+75,dx+cw,yy+75,rite?0x754533:Edge,1,173);
-                Icon(Kinds[j],dx+8,yy+23,27,col);
-                T(c.Orders[j].Name,dx+47,yy+10,18.5,Light,cw-75);
-                Values(selected<0?c.Orders[j].Cost:Game.Sum(c.Orders[j].Cost,game.Agent(selected).Bonus),dx+47,yy+41,cw-53,false,15);
-                Diamond(dx+cw-16,yy+24,6,col);Diamond(dx+cw-16,yy+24,pick?2:5,Dark);
-                Add(cmd,dx-5,yy,cw+6,76,Actions[j]+"   ·   "+c.Orders[j].Name);
+                var o=c.Orders[j];
+                int who=o.Agent??selected;
+                bool busy=o.Agent.HasValue&&!game.Free(who),pick=o.Id==action,rite=o.Kind==2;
+                string cmd="order:"+o.Id;
+                double yy=y+48+step*j,rh=step-5,mid=yy+rh/2;
+                int col=busy?Muted:rite?Red:Gold;
+                Box(dx-5,yy,cw+6,rh,busy?0x201c18:pick?(rite?0x562820:0x493622):Hot(cmd)?0x403326:0x2d251e);
+                if(pick)Box(dx-5,yy,4,rh,col);
+                Line(dx-4,yy+rh-1,dx+cw,yy+rh-1,rite?0x754533:Edge,1,173);
+                Icon(Kinds[o.Kind],dx+6,mid-12,24,col);
+                T(o.Name,dx+40,mid-22,18,busy?Muted:Light,cw-65);
+                string owner=o.Agent.HasValue?game.Agent(who).Name:"";
+                string helpText=Actions[o.Kind]+"   ·   "+o.Name;
+                if(busy){
+                    string why=game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
+                    Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
+                    continue;
+                }
+                if(o.Agent.HasValue){
+                    T("Только "+owner,dx+40,mid+2,15,Gold,141);
+                    helpText+=". Нажми, чтобы выбрать исполнителя. Печать останется у тебя.";
+                }
+                var change=who<0?o.Cost:Game.Sum(o.Cost,game.Agent(who).Bonus);
+                Values(change,o.Agent.HasValue?dx+185:dx+40,mid+2,o.Agent.HasValue?cw-194:cw-49,o.Agent.HasValue,15);
+                Diamond(dx+cw-12,mid-10,6,col);Diamond(dx+cw-12,mid-10,pick?2:5,Dark);
+                Add(cmd,dx-5,yy,cw+6,rh,helpText);
             }
             T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
             double bx=x+w-278,by=y+431;
-            Para(town.Name+"  →  "+Lower(c.Orders[action].Name),x+21,by+9,bx-x-38,19,Paper,52);
+            var chosen=c.Find(action);
+            Para(town.Name+"  →  "+Lower(chosen.Name),x+21,by+9,bx-x-38,19,Paper,52);
             if(selected<0){T("Выбери опричника",x+22,y+374,20,Gold,w-44,1);return;}
-            var a=game.Agent(selected);bool risk=action==2;int fg=risk?Light:Dark;
+            var a=game.Agent(selected);bool risk=chosen.Kind==2;int fg=risk?Light:Dark;
             Portrait(selected,x+20,y+363,51);
             Add("look:"+selected,x+20,y+363,51,51,"Послужной список");
             T(a.FullName,x+85,y+363,19,Gold,298);
-            T("Уже учтено",x+w-255,y+365,14,Muted,102,2,false,true);
+            T("Вклад",x+w-203,y+365,14,Muted,65,2,false,true);
             Values(a.Bonus,x+w-235,y+365,211,true,16);
-            T(a.Line(action),x+85,y+390,16.5,Light,w-105);
+            T(a.Line(chosen.Kind,chosen.Voice),x+85,y+390,16.5,Light,w-105);
             Line(x+20,y+422,x+w-20,y+422,Edge);
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
@@ -123,7 +141,7 @@ namespace Oprich
                 if(Hot(id))Box(l,yy,r-l-55,82,0x554025,130);
                 Portrait(p.Person,l+4,yy+12,55);
                 T(game.Town(p.Case).Name+" · "+game.Agent(p.Person).Name,l+72,yy+12,21,Gold,295);
-                T(game.See(p.Case).Orders[p.Action].Name,l+72,yy+44,17,Paper,270);
+                T(game.Chosen(p).Name,l+72,yy+44,17,Paper,270);
                 Values(game.Impact(p),l+345,yy+45,r-l-402,true,15);
                 Add(id,l,yy,r-l-54,81);
                 IconButton("undo:"+p.Case,"back",r-45,yy+18,"Отозвать поручение");
@@ -171,9 +189,9 @@ namespace Oprich
                 if(i!=0)Line(xx,y+2,xx,y+60,Edge,1,168);
                 Icon(Signs[i],xx+(step-24)/2,y,24,Gold);
                 T(i==0?"Царь":Stats[i],xx+3,y+28,14,Muted,step-6,1,false,true);
-                T(Num(values[i])+(i==4?"/"+game.Book.Goal:""),xx,y+49,22,Light,step,1);
-                if(delta!=null)T(Sign(delta[i]),xx,y+78,16,delta[i]==0?Fine:Tone(i,delta[i]),step,1,true,true);
-                Hint(xx,y,step,delta==null?72:100,Stats[i]+". "+Warnings[i]);
+                T(Standing(i,values[i]),xx+3,y+49,17,StandingColor(i,values[i]),step-6,1,false,true);
+                if(delta!=null)T(Arrow(i,delta[i]),xx,y+78,16,delta[i]==0?Fine:Tone(i,delta[i]),step,1,true,true);
+                Hint(xx,y,step,delta==null?72:100,Stats[i]+" · "+Standing(i,values[i])+". "+Warnings[i]);
             }
         }
         void Court()
@@ -209,25 +227,25 @@ namespace Oprich
                     Box(l,yy-5,span,ph,0x30271c);Box(l,yy-5,4,ph,Gold);
                     Line(l+17,yy-4,l+span-17,yy-4,Edge);
                     T("Цена ответа",l+18,yy+7,15,Gold,0,0,true,true);
-                    T("До",l+258,yy+6,15,Muted,64,1,false,true);
-                    T("После",l+367,yy+6,15,Muted,78,1,false,true);
-                    T("Ответ",l+span-108,yy+6,15,Muted,90,1,false,true);
+                    T("До",l+185,yy+6,15,Muted,145,1,false,true);
+                    T("После",l+375,yy+6,15,Muted,145,1,false,true);
+                    T("Влияние",l+520,yy+6,15,Muted,80,1,false,true);
                     int row=0;
                     for(int j=0;j<5;j++)if(opt.Change[j]!=0){
                         double ay=yy+34+(options.Count==4?30:37)*row++;
                         int color=Tone(j,opt.Change[j]);
                         Icon(Signs[j],l+17,ay+1,21,Gold);T(Stats[j],l+48,ay,18,Light);
-                        T(Num(f.Before[j]),l+258,ay,19,Paper,64,1);
-                        T("→",l+324,ay,19,Gold,44,1);
-                        T(Num(f.Values[j]),l+367,ay,20,Light,78,1,true);
-                        T(Sign(opt.Change[j]),l+span-108,ay,18,color,90,1,true,true);
+                        T(Standing(j,f.Before[j]),l+185,ay,17,Paper,145,1,false,true);
+                        T("→",l+331,ay,18,Muted,44,1);
+                        T(Standing(j,f.Values[j]),l+375,ay,17,StandingColor(j,f.Values[j]),145,1,false,true);
+                        T(Arrow(j,opt.Change[j]),l+520,ay,18,color,80,1,true,true);
                     }
                     yy+=ph;
                 }
             }
             bool lost=f.End!=""&&f.End!="rite";
             string caption=lost?"Поражение   ·   "+game.Book.Endings.First(o=>o.Key==f.End).Title:
-                f.End=="rite"?"Обряд готов. Осталось скрепить доклад.":"В «До» уже учтены поручения, война и оставленное дело.";
+                f.End=="rite"?"Обряд готов. Осталось скрепить доклад.":"Стрелки показывают влияние ответа, даже если оценка осталась прежней.";
             T(caption,l,y+639,16,lost?Red:Muted,span,0,false,true);
             if(sealStart<0){
                 Button("close","К карте",l,y+684,145,54);

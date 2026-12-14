@@ -20,13 +20,22 @@ namespace Oprich
     {
         const int Gold = 0xe3bd79, Fine = 0xb99c71, Light = 0xf6e6c6, Paper = 0xe1d0b1, Muted = 0xbfae92,
             Shadow = 0x100d0a, Dark = 0x1b1713, Edge = 0x6a5132, Good = 0xc3dba2, Bad = 0xf1ba85, Red = 0xfe886f;
-        static readonly string[] Stats = { "Доверие царя", "Церковь", "Войско", "Подозрение", "Жертвы" };
+        static readonly string[] Stats = { "Доверие царя", "Церковь", "Войско", "Скрытность", "Обет" };
         static readonly string[] Signs = { "crown", "church", "army", "eye", "blood" };
         static readonly string[] Warnings = {
-            "При нуле царь отнимет должность.", "При нуле митрополит предаст тебя анафеме.",
-            "При нуле войско отступит и война будет проиграна.", "При 100 пунктах тайна культа раскроется.",
-            "Впиши 33 имени в книгу Спящего до конца седьмого дня."
+            "Потеряешь доверие Ивана — попадёшь в опалу.", "Если церковь отступится от тебя, митрополит предаст тебя анафеме.",
+            "Если войску не хватит сил, рубеж падёт.", "Чем лучше скрытность, тем меньше у царя оснований подозревать тебя.",
+            "Чем лучше состояние обета, тем ближе обряд. Успей до конца седьмого дня."
         };
+        static readonly string[] Grades={"Плохо","Нормально","Хорошо","Замечательно"};
+        static readonly int[] GradeColors={Bad,Paper,Good,Gold};
+        string Standing(int i,int value) { return Grades[game.Grade(i,value)]; }
+        int StandingColor(int i,int value) { return GradeColors[game.Grade(i,value)]; }
+        static string Arrow(int i,int change)
+        {
+            int dir=Game.Direction(i,change);
+            return dir>0?"↑":dir<0?"↓":"—";
+        }
         static readonly CultureInfo Ru = CultureInfo.GetCultureInfo("ru-RU");
         static readonly Typeface[] Faces = {
             new Typeface("Georgia"), new Typeface(new FontFamily("Georgia"),FontStyles.Normal,FontWeights.Bold,FontStretches.Normal),
@@ -37,8 +46,6 @@ namespace Oprich
         readonly Dictionary<int,SolidColorBrush> colors = new Dictionary<int,SolidColorBrush>();
         DrawingContext g;
         double W, H, scale, left, top;
-        static string Sign(int n) { return n > 0 ? "+" + n : n < 0 ? "−" + (-n) : "0"; }
-        static string Num(int n) { return n < 0 ? "−" + (-n) : n.ToString(); }
         static string Word(int n, string a, string b, string c)
         {
             return n % 10 == 1 && n % 100 != 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 > 20) ? b : c;
@@ -205,21 +212,21 @@ namespace Oprich
             using(var dc=v.RenderOpen()){g=dc;Seal(size*.5,size*.48,size*.47,"crown");}
             var b=new RenderTargetBitmap(size,size,96,96,PixelFormats.Pbgra32);b.Render(v);b.Freeze();return b;
         }
-        static int Tone(int i,int n) { return i==4?Red:(i==3?n<0:n>0)?Good:Bad; }
+        static int Tone(int i,int n) { return Game.Direction(i,n)>0?Good:Bad; }
         double Values(int[] row,double x,double y,double w,bool right=false,double size=17,bool hint=true)
         {
             double need=0;
-            for(int i=0;i<5;i++)if(row[i]!=0)need+=size*1.18+3+Measure(Sign(row[i]),size,true,true)+12;
+            for(int i=0;i<5;i++)if(row[i]!=0)need+=size*1.18+3+Measure(Arrow(i,row[i]),size,true,true)+12;
             if(need==0){T("—",x,y,size,Muted,w,right?2:0);return 0;}
             double k=Math.Min(1,w/(need-12));
             if(right)x+=w-(need-12)*k;
             for(int i=0;i<5;i++){
                 if(row[i]==0)continue;
-                double n=size*k, glyph=n*1.18,span=glyph+3+Measure(Sign(row[i]),n,true,true);
+                double n=size*k, glyph=n*1.18,span=glyph+3+Measure(Arrow(i,row[i]),n,true,true);
                 int col=Tone(i,row[i]);
                 Icon(Signs[i],x,y+1,glyph,col);
-                T(Sign(row[i]),x+glyph+3,y-1,n,col,0,0,true,true);
-                if(hint)Hint(x,y-2,span,24,Stats[i]+"  "+Sign(row[i])+". "+Warnings[i]);
+                T(Arrow(i,row[i]),x+glyph+3,y-1,n,col,0,0,true,true);
+                if(hint)Hint(x,y-2,span,24,Stats[i]+(Game.Direction(i,row[i])>0?" · улучшение. ":" · ухудшение. ")+Warnings[i]);
                 x+=span+12*k;
             }
             return (need-12)*k;

@@ -26,7 +26,8 @@ namespace Oprich
             for(int p=0;p<3;p++)for(int q=0;q<3;q++)
             {
                 game.Restart();game.S.D=d;
-                Must(game.Send(a,p,(d+p)%4)&&game.Send(b,q,(d+p+1)%4),"first orders");
+                Must(game.Replay(new Plan{Case=a,Action=p,Person=(d+p)%4}) &&
+                     game.Replay(new Plan{Case=b,Action=q,Person=(d+p+1)%4}),"original orders");
                 foreach(var start in new[]{new[]{1,1,1,0,0},new[]{100,99,100,99,29},new[]{46,38,77,83,32}}){
                     game.S.Values=start;
                     for(int i=0;i<game.Reports().Count;i++){
@@ -44,24 +45,57 @@ namespace Oprich
         static void Cases(Campaign c)
         {
             var game=new Game(c);
-            var orders=c.Days.SelectMany(d=>d.Tasks).SelectMany(t=>t.Orders).ToArray();
-            Must(orders.Length==63 && c.Gazette.Duties.Sum(row=>row.Length)==14,"week of cases");
-            Must(orders.Select(o=>o.Report).Distinct().Count()==63 && orders.Select(o=>o.Reply).Distinct().Count()==63,"unique testimony");
-            for(int d=0;d<c.Days.Length;d++)for(int i=0;i<3;i++)for(int a=0;a<3;a++){
+            var tasks=c.Days.SelectMany(d=>d.Tasks).ToArray();
+            var orders=tasks.SelectMany(t=>t.Orders).ToArray();
+            Must(tasks.Select(t=>t.Orders.Length).Distinct().OrderBy(x=>x).SequenceEqual(new[]{2,3,4,5}) &&
+                 c.Gazette.Duties.Sum(row=>row.Length)==14,"varied cases");
+            Must(c.Agents.All(a=>orders.Any(o=>o.Agent==a.Id)),"each agent has a personal order");
+            Must(orders.Select(o=>o.Report).Distinct().Count()==orders.Length &&
+                 orders.Select(o=>o.Reply).Distinct().Count()==orders.Length,"unique testimony");
+            for(int d=0;d<c.Days.Length;d++)for(int i=0;i<3;i++){
+                var task=c.Days[d].Tasks[i];
                 game.Restart();game.S.D=d;
-                Must(game.Send(i,a,0),"dispatch");
-                var order=game.See(i).Orders[a];var report=game.Reports()[0];
-                Must(report.Text==order.Report&&report.Reply==order.Reply,"order at audience");
+                Must(!game.Send(i,-1,0)&&!game.Send(i,999,0),"unknown action");
+                if(task.Legacy!=null)Must(!game.Send(i,task.Legacy.Id,0),"withdrawn action");
+                foreach(var order in task.Orders){
+                    game.Restart();game.S.D=d;
+                    int who=order.Agent??0;
+                    if(order.Agent.HasValue){
+                        int other=game.Roster().First(x=>x!=who);
+                        Must(!game.Send(i,order.Id,other)&&!game.Replay(new Plan{Case=i,Action=order.Id,Person=other})
+                             &&game.S.Plans.Count==0,"only the named agent");
+                    }
+                    Must(game.Send(i,order.Id,who),"dispatch "+order.Name);
+                    var report=game.Reports()[0];
+                    Must(report.Text==order.Report&&report.Reply==order.Reply,"order at audience");
+                    Must(game.Impact(game.At(i)).SequenceEqual(Game.Sum(order.Cost,game.Agent(who).Bonus)),"agent counted once");
+                }
             }
+            Console.WriteLine("OK: {0} active orders, {1} personal.",orders.Length,orders.Count(o=>o.Agent.HasValue));
             foreach(var v in c.Alternatives.Where(x=>x.After!=null)){
                 game.Restart();game.S.D=v.Day-1;
                 for(int d=0;d<game.S.D;d++)game.S.History.Add(new Entry{Plans=new Plan[0]});
                 var a=v.After;var cause=game.S.History[a[0]-1];
-                for(int choice=0;choice<=3;choice++){
-                    cause.Plans=choice==3?new Plan[0]:new[]{new Plan{Case=a[1],Action=choice}};
+                foreach(int choice in c.Days[a[0]-1].Tasks[a[1]].Orders.Select(o=>o.Id).Concat(new[]{-1})){
+                    cause.Plans=choice<0?new Plan[0]:new[]{new Plan{Case=a[1],Action=choice}};
                     Must((game.See(v.Index).Text==v.Text)==(a[2]==choice),"prior order changes petition");
                 }
             }
+            game.Restart();
+            Must(game.Send(0,3,3)&&game.Send(1,2,1)&&game.Seal(0),"personal order signed");
+            var resumed=new Game(c);
+            Must(resumed.Restore(game.S)&&resumed.Flag("remount",1),"personal rescue persists");
+            var mark=resumed.Marks().First();
+            Must(mark.Kind==0&&mark.Caption==tasks[0].Find(3).Mark&&mark.Caption!=tasks[0].OmitMark,"personal city trace");
+            game.Restart();
+            Must(game.Replay(new Plan{Case=2,Action=2,Person=0})&&resumed.Restore(game.S),"old pending order");
+            Must(resumed.Send(0,0,3)&&resumed.Seal(0)&&game.Restore(resumed.S),"old order through court");
+            Must(game.Marks().ElementAt(2).Caption==tasks[2].Legacy.Mark,"old trace");
+            for(int i=0;i<3;i++){
+                Must(game.Grade(i,24)==0&&game.Grade(i,25)==1&&game.Grade(i,50)==2&&game.Grade(i,75)==3,"standing");
+            }
+            Must(game.Grade(3,100)==0&&game.Grade(3,0)==3&&Game.Direction(3,5)<0&&Game.Direction(3,-1)>0,"secrecy");
+            Must(game.Grade(4,0)==0&&game.Grade(4,c.Goal)==3&&game.Grade(4,c.Goal+1)==3,"oath");
         }
         static void Play(Campaign c)
         {
@@ -241,6 +275,17 @@ namespace Oprich
             Tap("town:1");if(capture)Snapshot("Record");
             Tap("close");Tap("traces");Tap("log");if(capture)Snapshot("LocalLog");Tap("close");
             game.Restart();Home();ClearCase();Show("");
+            Tap("case:0");Tap("order:3");
+            Checks.Must(selected==3&&action==3&&S.Plans.Count==0,"personal order needs confirmation");
+            if(capture)Snapshot("Personal");
+            Tap("person:0");Checks.Must(action==0,"switch agent clears personal choice");
+            Tap("order:3");Tap("send");Tap("case:0");Tap("undo:0");
+            Checks.Must(selected==3&&action==3,"recall personal order");
+            Tap("close");Tap("case:2");Snapshot(null);
+            Checks.Must(zones.Count(z=>z.Id.StartsWith("order:"))==2,"two choices");
+            Tap("person:3");Tap("send");Tap("case:0");Snapshot(null);
+            Checks.Must(!zones.Any(z=>z.Id=="order:3"),"busy agent unavailable");
+            Tap("close");Tap("case:2");Tap("undo:2");Tap("close");
             Tap("case:0");if(capture)Snapshot("Order");
             Tap("look:0");Checks.Must(ledger&&inspected==0,"open portrait");
             if(capture)Snapshot("Skuratov");
@@ -252,6 +297,12 @@ namespace Oprich
             Tap("menu");Tap("rules");if(capture)Snapshot("Rules");Tap("close");Tap("close");
             Tap("vow");Tap("close");
             for(int i=0;i<Checks.Victory.Length;i++){
+                if(i==2){
+                    Tap("case:0");Tap("order:4");
+                    Checks.Must(selected==4&&action==4,"fifth order");
+                    if(capture)Snapshot("FiveOrders",1366,768);
+                    Tap("close");
+                }
                 var r=Checks.Victory[i];
                 for(int j=0;j<6;j+=3){
                     Tap("case:"+r[j]);Tap("order:"+r[j+1]);Tap("person:"+r[j+2]);Tap("send");
