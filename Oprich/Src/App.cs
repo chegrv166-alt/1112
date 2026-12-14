@@ -1,0 +1,365 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Diagnostics;
+using System.Media;
+using System.Reflection;
+using System.Threading;
+
+[assembly: AssemblyTitle("Опричь")]
+[assembly: AssemblyDescription("Зима 1569 года")]
+[assembly: AssemblyProduct("Опричь")]
+[assembly: AssemblyVersion("0.4.0.0")]
+
+namespace Oprich
+{
+    internal static class App
+    {
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            try
+            {
+                var app = new Application();
+#if VERIFY
+                return Checks.Run(args);
+#else
+                using(var guard=new Mutex(true,@"Local\OprichDesktop_1569",out acquired))
+                {
+                    if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save.json");
+                    var game=new Game(Campaign.Read());
+                    bool recovered=false,broken=false;
+                    if(File.Exists(path) && !Files.Load(game,path))
+                    {
+                        recovered=Files.Load(game,path+".bak");broken=!recovered;
+                        try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery.json"); }
+                    }
+                    var board=new Board(game,path);
+                    var work=SystemParameters.WorkArea;
+                    var window=new Window{
+                        Title="Опричь   ·   Зима 1569 года",Icon=board.Mark(64),Content=board,Background=Brushes.Black,
+                        MinWidth=Math.Min(900,work.Width),MinHeight=Math.Min(590,work.Height),
+                        Width=Math.Min(1480,work.Width*.96),Height=Math.Min(960,work.Height*.95),
+                        WindowStartupLocation=WindowStartupLocation.CenterScreen
+                    };
+                    if(work.Width<=1450||work.Height<910)window.WindowState=WindowState.Maximized;
+                    window.Loaded+=delegate {
+                        board.Focus();
+                        if(recovered)board.Tell("Восстановлена резервная копия партии.");
+                        if(broken)board.Tell("Сохранение повреждено. Начата новая партия.");
+                    };
+                    window.Deactivated+=delegate{board.CancelDrag();};
+                    window.Closing+=delegate{board.CommitPending();};
+                    return app.Run(window);
+                }
+#endif
+            }
+            catch(Exception e)
+            {
+#if VERIFY
+                Console.Error.WriteLine(e);return 1;
+#else
+                MessageBox.Show("Не удалось открыть игру.\n"+e.Message,"Опричь",MessageBoxButton.OK,MessageBoxImage.Warning);return 1;
+#endif
+            }
+        }
+#if !VERIFY
+        static bool acquired;
+#endif
+    }
+
+    sealed class Audio
+    {
+        readonly SoundPlayer tap = Tone(false), thump = Tone(true);
+        static SoundPlayer Tone(bool wax)
+        {
+            var stream=new MemoryStream();var writer=new BinaryWriter(stream);
+            int hz=22050,count=(int)(hz*(wax?.42:.065));
+            Action<string> write=s=>writer.Write(System.Text.Encoding.ASCII.GetBytes(s));
+            write("RIFF");writer.Write(36+count*2);write("WAVEfmt ");writer.Write(16);writer.Write((short)1);
+            writer.Write((short)1);writer.Write(hz);writer.Write(hz*2);writer.Write((short)2);writer.Write((short)16);
+            write("data");writer.Write(count*2);
+            var noise=new Random(1569);double low=0;
+            for(int i=0;i<count;i++)
+            {
+                double t=(double)i/hz, k=Math.PI*2*t;
+                low=low*.62+(noise.NextDouble()-.5)*.76;
+                double n=wax
+                    ? Math.Sin(k*72+4*(1-Math.Exp(-44*t)))*Math.Exp(-14*t)*.65+low*Math.Exp(-58*t)*.78+Math.Sin(k*286)*Math.Exp(-34*t)*.23
+                    : Math.Sin(k*347)*Math.Exp(-74*t)*.15;
+                writer.Write((short)(Math.Min(1,Math.Max(-1,n))*29500));
+            }
+            writer.Flush();stream.Position=0;return new SoundPlayer(stream);
+        }
+        public void Play(bool seal)
+        {
+            try { (seal?thump:tap).Play(); } catch(InvalidOperationException){} catch(IOException){}
+        }
+    }
+
+    sealed partial class Board : FrameworkElement
+    {
+        sealed class Hit
+        {
+            public Rect Area;
+            public string Id, Help;
+            public Hit(Rect rect,string id,string help){ Area=rect;Id=id;Help=help; }
+        }
+        readonly List<Hit> zones=new List<Hit>(), tips=new List<Hit>();
+        readonly Game game;
+        State S {get {return game.S;}}
+        readonly string savePath;
+        readonly Audio sound=new Audio();
+        readonly DispatcherTimer timer=new DispatcherTimer();
+        readonly Stopwatch time=Stopwatch.StartNew();
+        long Now {get{return time.ElapsedMilliseconds;}}
+        long sealStart=-1,noticeEnd,hoverAt;
+        bool pressedSeal,warning,full,drag,tipOn;
+        WindowState formerState;
+        Rect formerWindow;
+        string screen="",from="",notice="",over="",help="",keyFocus="",down="";
+        int selected=-1,caseId=-1,action,report,first,slots=4,page,dragWho=-1;
+        Point pointer=new Point(-500,-500),origin;
+        public Board(Game model,string path)
+        {
+            game=model;savePath=path;Focusable=true;FocusVisualStyle=null;
+            RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
+            LoadArt();
+            screen=S.End!=""?"end":S.Morning?"night":"";
+            timer.Interval=TimeSpan.FromMilliseconds(20);
+            timer.Tick+=delegate{Tick();};
+        }
+        void Tick()
+        {
+            if(sealStart>=0)
+            {
+                if(!pressedSeal && Now-sealStart>=195){pressedSeal=true;if(!S.Muted&&savePath!=null)sound.Play(true);}
+                if(Now-sealStart>=815) CommitPending();
+                InvalidateVisual();return;
+            }
+            if(notice!="" && Now>=noticeEnd){notice="";InvalidateVisual();}
+            if(!tipOn && help!="" && Now-hoverAt>=480){tipOn=true;InvalidateVisual();}
+            if(notice==""&&(tipOn||help==""))timer.Stop();
+        }
+        public void Tell(string s){notice=s;noticeEnd=Now+2550;timer.Start();InvalidateVisual();}
+        void Save()
+        {
+            if(savePath==null)return;
+            try { Files.Save(S,savePath); }
+            catch(Exception) {Tell("Не удалось записать сохранение. Проверь место на диске.");}
+        }
+        void ClearCase(){caseId=-1;selected=-1;action=0;}
+        void Show(string name){screen=name;page=0;warning=false;keyFocus="";help="";tipOn=false;over="";InvalidateVisual();}
+        void Dismiss()
+        {
+            if(screen=="end")return;
+            if(screen=="night")
+            {
+                S.Morning=false;Save();
+                foreach(int id in game.Newcomers())Reveal(id);
+            }
+            if(screen=="log"||screen=="rules"){Show(from);return;}
+            if(screen=="restart"){Show("menu");return;}
+            if(screen!="")Show("");
+            else if(caseId>=0||selected>=0)ClearCase();
+            else Show("menu");
+            InvalidateVisual();
+        }
+        void Reveal(int id)
+        {
+            int n=game.Roster().IndexOf(id);
+            if(n>=0)first=Math.Max(0,Math.Min(n,Math.Max(first,n-slots+1)));
+        }
+        void OpenCase(int i,int who=-1)
+        {
+            var p=game.At(i);
+            if(p!=null){selected=p.Person;action=p.Action;}
+            else {
+                action=0;
+                if(S.Plans.Count==2)selected=-1;
+                else if(game.Free(who))selected=who;
+                else if(!game.Free(selected))selected=game.Roster().Where(game.Free).DefaultIfEmpty(-1).First();
+            }
+            caseId=i;Show("");Reveal(selected);
+        }
+        void Choose(int id)
+        {
+            Show("");
+            var p=game.Job(id);
+            if(p!=null){ OpenCase(p.Case); return; }
+            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к утру.");return;}
+            if(S.Plans.Count>=2){Show("summary");return;}
+            if(game.At(caseId)!=null)ClearCase();
+            selected=(caseId<0&&selected==id)?-1:id;
+            Reveal(id);
+            if(caseId<0&&selected>=0)Tell(game.Agent(id).Name+"   ·   Выбери дело на карте");
+        }
+        public void CommitPending()
+        {
+            if(sealStart<0)return;
+            sealStart=-1;
+            if(game.Seal(report)){ClearCase();Save();Show(S.End==""?"night":"end");}
+        }
+        void Fullscreen()
+        {
+            var w=Window.GetWindow(this);if(w==null)return;
+            if(!full)
+            {
+                formerState=w.WindowState;formerWindow=w.RestoreBounds;
+                w.WindowState=WindowState.Normal;w.WindowStyle=WindowStyle.None;
+                w.ResizeMode=ResizeMode.NoResize;w.WindowState=WindowState.Maximized;
+            }
+            else
+            {
+                w.WindowState=WindowState.Normal;w.WindowStyle=WindowStyle.SingleBorderWindow;w.ResizeMode=ResizeMode.CanResize;
+                if(!formerWindow.IsEmpty){w.Left=formerWindow.X;w.Top=formerWindow.Y;w.Width=formerWindow.Width;w.Height=formerWindow.Height;}
+                w.WindowState=formerState;
+            }
+            full=!full;
+        }
+        void Do(string id)
+        {
+            if(sealStart>=0||String.IsNullOrEmpty(id))return;
+            var parts=id.Split(':');int n=parts.Length==2?Int32.Parse(parts[1]):0;
+            if(!S.Muted && savePath!=null && id!="stamp" && id!="sound")sound.Play(false);
+            tipOn=false;help="";notice="";keyFocus="";
+            switch(parts[0])
+            {
+                case "close":Dismiss();break;
+                case "case":OpenCase(n);break;
+                case "person":Choose(n);break;
+                case "order":action=n;break;
+                case "send":
+                    if(game.Send(caseId,action,selected)){
+                        string t=game.Agent(selected).Name+"   ·   "+game.Town(caseId).Name+"   ·   Поручение принято";
+                        Save();ClearCase();
+                        if(S.Plans.Count==2)Show("summary");else Tell(t);
+                    } break;
+                case "undo":
+                    var p=game.At(n);
+                    if(p!=null){S.Plans.Remove(p);OpenCase(n,p.Person);action=p.Action;Save();}
+                    break;
+                case "summary":case "menu":case "company":case "vow":case "restart":Show(parts[0]);break;
+                case "rules":case "log":from=screen;Show(parts[0]);break;
+                case "court":if(S.Plans.Count==2){report=0;Show("court");}break;
+                case "say":report=n;warning=false;break;
+                case "stamp":
+                    var f=game.Preview(report);
+                    if(!warning&&f.End!=""&&f.End!="rite"){warning=true;break;}
+                    sealStart=Now;pressedSeal=false;timer.Start();break;
+                case "summon":if(game.Summon()){Save();Show("end");}break;
+                case "reset":game.Restart();ClearCase();first=0;Save();Show("");break;
+                case "page":page=n;break;
+                case "scroll":Scroll(n);break;
+                case "sound":S.Muted=!S.Muted;Save();break;
+                case "full":Fullscreen();break;
+                case "quit":Application.Current.Shutdown();break;
+            }
+            InvalidateVisual();
+        }
+        void Scroll(int offset)
+        {
+            first=Math.Max(0,Math.Min(first+offset,game.Roster().Count-slots));InvalidateVisual();
+        }
+        void Add(string id,double x,double y,double w,double h,string hint="")
+        {
+            var area=new Rect(x,y,w,h);zones.Add(new Hit(area,id,hint));
+            if(keyFocus==id) Frame(x-2,y-2,w+4,h+4,0xffe6a1,2.4,3);
+        }
+        void Hint(double x,double y,double w,double h,string hint){tips.Add(new Hit(new Rect(x,y,w,h),"",hint));}
+        bool Hot(string id){return (over==id||keyFocus==id)&&sealStart<0;}
+        Point Local(Point p){return new Point((p.X-left)/scale,(p.Y-top)/scale);}
+        Hit Find(Point p){return zones.LastOrDefault(z=>z.Area.Contains(p));}
+        void Hover(Point p)
+        {
+            pointer=p;
+            var target=Find(p);string name=target==null?"":target.Id;
+            var t=tips.LastOrDefault(z=>z.Area.Contains(p))??target;
+            string msg=(t==null||drag)?"":t.Help;
+            Cursor=name==""||name=="close"&&target.Area.Width==W?Cursors.Arrow:Cursors.Hand;
+            if(help!=msg){hoverAt=Now;tipOn=false;help=msg;if(msg!="")timer.Start();InvalidateVisual();}
+            if(name!=over||drag){over=name;InvalidateVisual();}
+        }
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            var pt=Local(e.GetPosition(this));
+            if(dragWho>=0&&(pt-origin).Length>7)drag=true;
+            Hover(pt);
+        }
+        protected override void OnMouseLeave(MouseEventArgs e){if(!IsMouseCaptured)Hover(new Point(-500,-500));}
+        protected override void OnMouseDown(MouseButtonEventArgs e)
+        {
+            if(sealStart>=0)return;
+            if(e.ChangedButton==MouseButton.Right){if(drag)CancelDrag();else Dismiss();return;}
+            if(e.ChangedButton!=MouseButton.Left)return;
+            Focus();keyFocus="";tipOn=false;help="";
+            origin=Local(e.GetPosition(this));var zone=Find(origin);down=zone==null?"":zone.Id;
+            if(down.StartsWith("person:")&&screen=="")dragWho=Int32.Parse(down.Split(':')[1]);
+            CaptureMouse();InvalidateVisual();
+        }
+        protected override void OnMouseUp(MouseButtonEventArgs e)
+        {
+            if(e.ChangedButton!=MouseButton.Left||!IsMouseCaptured)return;
+            var p=Local(e.GetPosition(this));var hit=Find(p);string id=hit==null?"":hit.Id;
+            int who=dragWho;bool moving=drag;string source=down;CancelDrag();
+            if(moving)
+            {
+                if(id.StartsWith("case:")&&game.Free(who)&&S.Plans.Count<2&&game.At(Int32.Parse(id.Split(':')[1]))==null)
+                    OpenCase(Int32.Parse(id.Split(':')[1]),who);
+                else if(id.StartsWith("person:")){
+                    if(game.Move(who,Int32.Parse(id.Split(':')[1]))){Reveal(who);Save();}
+                }else if(id.StartsWith("case:"))Tell("Посланник или дело уже заняты.");
+            }
+            else if(id==source)Do(id);
+            InvalidateVisual();
+        }
+        public void CancelDrag(){dragWho=-1;drag=false;down="";if(IsMouseCaptured)ReleaseMouseCapture();InvalidateVisual();}
+        protected override void OnMouseWheel(MouseWheelEventArgs e)
+        {
+            int n=e.Delta>0?-1:1;
+            if(screen=="")Scroll(n);
+            if(screen=="company"||screen=="log"||screen=="night"){
+                string target="page:"+(page+n);if(zones.Any(x=>x.Id==target))Do(target);
+            }
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            e.Handled=true;
+            if(sealStart>=0)return;
+            var k=e.Key==Key.System?e.SystemKey:e.Key;
+            if(k==Key.Escape){if(dragWho>=0)CancelDrag();else Dismiss();return;}
+            if(k==Key.F11){Fullscreen();return;}
+            if(k==Key.F1&&screen==""){Do("rules");return;}
+            if(k==Key.Enter||k==Key.Space){if(!e.IsRepeat)Do(keyFocus);return;}
+            if(k==Key.Left||k==Key.Right)
+            {
+                int step=k==Key.Right?1:-1;
+                if(screen==""){
+                    int id=keyFocus.StartsWith("person:")?Int32.Parse(keyFocus.Split(':')[1]):selected;
+                    var list=game.Roster();if(!list.Contains(id)){Scroll(step);return;}
+                    int n=list.IndexOf(id)+step;if(n<0||n>=list.Count)return;
+                    if((Keyboard.Modifiers&ModifierKeys.Alt)!=0){game.Move(id,list[n]);Save();}
+                    else id=list[n];
+                    Reveal(id);keyFocus="person:"+id;InvalidateVisual();return;
+                }
+            }
+            if(k==Key.Tab||k==Key.Down||k==Key.Up||k==Key.Left||k==Key.Right)
+            {
+                var ids=zones.Where(x=>x.Id!=""&&(x.Id!="close"||x.Area.Width<160)).Select(x=>x.Id).Distinct().ToList();
+                if(ids.Count==0)return;
+                int dir=(Keyboard.Modifiers&ModifierKeys.Shift)!=0||k==Key.Up||k==Key.Left?-1:1;
+                int i=ids.IndexOf(keyFocus);keyFocus=ids[i<0?(dir<0?ids.Count-1:0):(i+ids.Count+dir)%ids.Count];
+                InvalidateVisual();return;
+            }
+            e.Handled=false;
+        }
+    }
+}

@@ -1,0 +1,219 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Media;
+
+namespace Oprich
+{
+    sealed partial class Board
+    {
+        void Button(string id,string label,double x,double y,double w,double h,int type=0,string glyph="")
+        {
+            bool hot=Hot(id);
+            if(type==2)Wash(x,y,w,h,hot?0xc44027:0xa8311e,0x732014);
+            else if(type==1)Wash(x,y,w,h,hot?0xffdf9f:0xe9ca90,0xbf955e);
+            else Wash(x,y,w,h,hot?0x554029:0x382d21,0x282119);
+            Frame(x,y,w,h,type==2?0xd37454:hot||type==1?Gold:Edge,1,1);
+            int color=type==1?Dark:type==2?Light:Gold;
+            double size=h>48?21:18;
+            double span=Math.Min(w-20,Measure(label,size)+(glyph==""?0:34));
+            double xx=x+(w-span)/2;
+            if(glyph!=""){Icon(glyph,xx,y+h/2-13,26,color);xx+=34;span-=34;}
+            T(label,xx,y+h/2-size*.62,size,color,span,1);Add(id,x,y,w,h);
+        }
+        void Cover(double x,double y,double w,double h,bool close=true)
+        {
+            if(close)Add("close",0,0,W,H);
+            zones.Add(new Hit(new Rect(x,y,w,h),"",""));
+            Panel(x,y,w,h);
+            if(close)IconButton("close","close",x+w-56,y+10,"Закрыть    ·    Esc");
+        }
+        void CasePanel()
+        {
+            int i=caseId;var c=game.See(i);var town=game.Town(i);var job=game.At(i);
+            double w=646,h=447,x=town.X<51?W-w-21:21,y=Header+Math.Max(92,(H-Header-Tray-h)/2-8);
+            double dx=x+290,cw=w-310;
+            zones.Insert(0,new Hit(new Rect(0,Header,W,H-Header-Tray),"close",""));
+            zones.Add(new Hit(new Rect(x,y,w,h),"",""));
+            tips.RemoveAll(t=>t.Area.IntersectsWith(new Rect(x,y,w,h)));
+            Panel(x,y,w,h);
+            Pic("scene"+c.Art,x+5,y+5,261,123);Wash(x+5,y+86,261,42,Dark,Dark,0,234);
+            Box(x+5,y+126,261,227,0x15120f,150);
+            Line(x+266,y+6,x+266,y+354,Edge,1,156);
+            Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+Domains[c.Art],x+45,y+141,204);
+            T(c.Name,x+21,y+172,27,Light,226);
+            Para(c.Text,x+21,y+215,226,17.5,Paper,127);
+            IconButton("close","close",x+w-51,y+7,"Закрыть дело    ·    Esc");
+            Line(x+6,y+354,x+w-6,y+354,Edge);
+            if(job!=null||S.Plans.Count==2)
+            {
+                Cap(job==null?"Без приказа":"Поручение выдано",dx,y+24);
+                if(job!=null)
+                {
+                    Pic("face"+job.Person,dx,y+70,65,65,.35,true);
+                    T(game.Agent(job.Person).Name,dx+80,y+78,25,Light);
+                    T(town.Far?"Дальний путь":"Вернётся к утру",dx+80,y+110,16,Muted);
+                    T(c.Orders[job.Action].Name,dx,y+158,21,Light,cw);
+                    Values(game.Impact(job),dx,y+196,cw);
+                    Para("Приказ можно отменить до вечернего доклада.",dx,y+237,cw,17,Muted);
+                    Button("undo:"+i,"Отозвать поручение",dx,y+290,cw,45,0,"back");
+                }
+                else
+                {
+                    T("Обе печати заняты",dx,y+103,25,Light);
+                    Values(c.Omit,dx,y+152,cw);
+                    Para("Можно отозвать одного из посланников и поручить ему это дело.",dx,y+203,cw,19);
+                }
+                Button(S.Plans.Count==2?"summary":"close",S.Plans.Count==2?"Сверить поручения":"Вернуться к карте",x+20,y+372,w-40,55,1);
+                return;
+            }
+            Cap("Выбери приказ",dx,y+21);
+            for(int j=0;j<3;j++)
+            {
+                string cmd="order:"+j;bool pick=j==action,rite=j==2;
+                double yy=y+58+83*j;
+                int col=rite?Red:Gold;
+                Box(dx-5,yy,cw+6,76,pick?(rite?0x562820:0x493622):Hot(cmd)?0x403326:0x2d251e);
+                if(pick)Box(dx-5,yy,4,76,col);
+                Line(dx-4,yy+75,dx+cw,yy+75,rite?0x754533:Edge,1,173);
+                Icon(Kinds[j],dx+8,yy+23,27,col);
+                T(c.Orders[j].Name,dx+47,yy+10,18.5,Light,cw-75);
+                Values(c.Orders[j].Cost,dx+47,yy+41,cw-53,false,15);
+                Diamond(dx+cw-16,yy+24,6,col);Diamond(dx+cw-16,yy+24,pick?2:5,Dark);
+                Add(cmd,dx-5,yy,cw+6,76,Actions[j]+"   ·   "+c.Orders[j].Name);
+            }
+            T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
+            double bx=x+w-278,by=y+370;
+            Para(town.Name+"  →  "+Lower(c.Orders[action].Name),x+21,y+381,bx-x-38,19,Paper,52);
+            if(selected<0){T("Выбери опричника",bx,by+16,20,Gold,251,1);return;}
+            var a=game.Agent(selected);bool risk=action==2;int fg=risk?Light:Dark;
+            Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
+            Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
+            Pic("face"+selected,bx+13,by+9,42,42,.35,true);Disc(bx+34,by+30,21,-1,risk?Gold:Edge);
+            T("Отправить "+a.To,bx+67,by+6,20,fg,181);
+            T(town.Far&&S.D<6?"Завтра будет в пути":"Вернётся к утру",bx+67,by+32,15,risk?Paper:0x533719,180,0,false,true);
+            Add("send",bx,by,258,60);
+        }
+        void Summary()
+        {
+            int count=S.Plans.Count;
+            double w=648,h=count==2?594:534,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
+            Cover(x,y,w,h);Cap("День "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
+            T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
+            double yy=y+113;
+            foreach(var p in S.Plans)
+            {
+                string id="case:"+p.Case;
+                Line(l,yy,r,yy,Edge);
+                if(Hot(id))Box(l,yy,r-l-55,82,0x554025,130);
+                Pic("face"+p.Person,l+4,yy+12,55,55,.35,true);
+                T(game.Town(p.Case).Name+" · "+game.Agent(p.Person).Name,l+72,yy+12,21,Gold,295);
+                T(game.See(p.Case).Orders[p.Action].Name,l+72,yy+44,17,Paper,270);
+                Values(game.Impact(p),l+345,yy+45,r-l-402,true,15);
+                Add(id,l,yy,r-l-54,81);
+                IconButton("undo:"+p.Case,"back",r-45,yy+18,"Отозвать поручение");
+                yy+=83;
+            }
+            Cap("Без приказа",l,yy+9);yy+=37;
+            for(int i=0;i<3;i++)if(game.At(i)==null){
+                var c=game.See(i);string id="case:"+i;
+                if(Hot(id))Box(l,yy,r-l,50,Edge,126);
+                T(game.Town(i).Name+"  ·  "+c.Name,l,yy+11,19,Light,368);
+                Values(c.Omit,l+384,yy+13,r-l-384,true);
+                Add(id,l,yy,r-l,50);Line(l,yy+49,r,yy+49,Edge);yy+=52;
+            }
+            T("Война   ·   "+game.Day.Front,l,yy+14,18,Muted);Values(game.War(),l+390,yy+14,r-l-390,true);
+            if(count==2){
+                Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);
+                Values(game.Shift(),l+181,yy+76,r-l-181,true,19);
+                Button("court","К царю с докладом",l,y+h-85,r-l,55,1,"moon");
+            }
+            else {
+                Para("Нажми на дело, чтобы открыть его на карте. Одно из трёх дел останется без приказа.",l,yy+60,r-l,17,Muted,64);
+                Button("close","К карте",l,y+h-83,r-l,54,1);
+            }
+        }
+        void Totals(double x,double y,double w,int[] values,int[] delta=null)
+        {
+            for(int i=0;i<5;i++){
+                double step=w/5,xx=x+step*i;
+                if(i!=0)Line(xx,y+2,xx,y+60,Edge,1,168);
+                Icon(Signs[i],xx+(step-24)/2,y,24,Gold);
+                T(i==0?"Царь":Stats[i],xx+3,y+28,14,Muted,step-6,1,false,true);
+                T(Num(values[i])+(i==4?"/"+game.Book.Goal:""),xx,y+49,22,Light,step,1);
+                if(delta!=null)T(Sign(delta[i]),xx,y+78,16,delta[i]==0?Fine:Tone(i,delta[i]),step,1,true,true);
+                Hint(xx,y,step,delta==null?72:100,Stats[i]+". "+Warnings[i]);
+            }
+        }
+        void Court()
+        {
+            double w=1150,h=768,x=(W-w)/2,y=(H-h)/2,split=x+486,l=split+29,span=w-544;
+            var options=game.Reports();var f=game.Preview(report);
+            Cover(x,y,w,h,sealStart<0);
+            if(sealStart<0)IconButton("sound",S.Muted?"mute":"sound",x+w-103,y+10,S.Muted?"Включить звук":"Выключить звук");
+            Pic("scene4",x+5,y+5,480,214);
+            Wash(x+5,y+134,480,86,Dark,Dark,0,255);Line(split,y+5,split,y+h-5,Edge);
+            Cap("Вечер "+(S.D+1)+"   ·   Аудиенция",x+33,y+230);
+            T("Иван IV",x+32,y+263,36);
+            Para(game.Day.Scene,x+33,y+320,416,19,Paper,82);
+            Line(x+33,y+420,split-34,y+420,Edge);
+            Para("«"+game.Day.Speech+"»",x+33,y+443,416,25,Light,147);
+            Cap("К исходу дня   ·   с докладом",x+33,y+598);
+            Totals(x+17,y+638,451,f.Values,f.Delta);
+            Cap("Государева грамота",l,y+27);T("Что доложить?",l,y+57,32);
+            double yy=y+112;
+            for(int i=0;i<options.Count;i++){
+                var opt=options[i]; bool chosen=report==i;
+                double rh=options.Count==4?92:111;
+                string id="say:"+i;
+                Box(l,yy,span,rh-5,chosen?0x473522:Hot(id)?0x392d22:0x2b231c);
+                if(chosen)Box(l,yy,4,rh-5,Gold);
+                T(opt.Title,l+17,yy+9,20,chosen?Light:Gold,382);
+                Values(opt.Change,l+393,yy+11,span-410,true,16);
+                Para(opt.Text,l+17,yy+39,span-32,17,Paper,rh-46);
+                Add(id,l,yy,span,rh-5);yy+=rh;
+                if(chosen)
+                {
+                    double ph=options.Count==4?137:160;
+                    Box(l,yy-5,span,ph,0x30271c);Box(l,yy-5,4,ph,Gold);
+                    Line(l+17,yy-4,l+span-17,yy-4,Edge);
+                    T("Цена ответа",l+18,yy+7,15,Gold,0,0,true,true);
+                    T("До",l+258,yy+6,15,Muted,64,1,false,true);
+                    T("После",l+367,yy+6,15,Muted,78,1,false,true);
+                    T("Ответ",l+span-108,yy+6,15,Muted,90,1,false,true);
+                    int row=0;
+                    for(int j=0;j<5;j++)if(opt.Change[j]!=0){
+                        double ay=yy+34+(options.Count==4?30:37)*row++;
+                        int color=Tone(j,opt.Change[j]);
+                        Icon(Signs[j],l+17,ay+1,21,Gold);T(Stats[j],l+48,ay,18,Light);
+                        T(Num(f.Before[j]),l+258,ay,19,Paper,64,1);
+                        T("→",l+324,ay,19,Gold,44,1);
+                        T(Num(f.Values[j]),l+367,ay,20,Light,78,1,true);
+                        T(Sign(opt.Change[j]),l+span-108,ay,18,color,90,1,true,true);
+                    }
+                    yy+=ph;
+                }
+            }
+            bool lost=f.End!=""&&f.End!="rite";
+            string caption=lost?"Поражение   ·   "+game.Book.Endings.First(o=>o.Key==f.End).Title:
+                f.End=="rite"?"Обряд готов. Осталось скрепить доклад.":"В «До» уже учтены поручения, война и оставленное дело.";
+            T(caption,l,y+639,16,lost?Red:Muted,span,0,false,true);
+            if(sealStart<0){
+                Button("close","К карте",l,y+684,145,54);
+                Button("stamp",warning?"Принять поражение":"Скрепить печатью",l+158,y+684,span-158,54,2,"seal");
+            } else {
+                double t=Math.Max(0,Now-sealStart);
+                double py=y+593+Math.Max(0,1-t/165)*17;
+                Box(l-2,py+5,span+4,149,Shadow,192);
+                Wash(l,py,span,149,0xefd6a5,0xc8a16b);
+                T("Государева грамота",l+24,py+16,17,0x7e552d,0,0,true);
+                T(f.Report.Title,l+24,py+48,22,0x422513,span-180);
+                for(int i=0;i<3;i++)Line(l+25,py+91+i*13,l+span-165-i*48,py+91+i*13,0x805831,1.3,136);
+                double a=Math.Max(0,1-t/195),squash=t<195?0:Math.Max(0,1-(t-195)/115);
+                double cx=l+span-81,cy=py+77-97*a*a;
+                g.PushTransform(new ScaleTransform(1+a*.46+squash*.13,1+a*.46-squash*.18,cx,cy));
+                Seal(cx,cy,57,"crown",t>=195);g.Pop();
+            }
+        }
+    }
+}

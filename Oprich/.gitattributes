@@ -1,0 +1,6 @@
+*.part binary
+*.cmd text eol=crlf
+*.cs text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.manifest text eol=lf

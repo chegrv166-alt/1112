@@ -1,0 +1,287 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization.Json;
+
+namespace Oprich
+{
+    // Only story data is embedded. The executable never evaluates scripts.
+    public class Town { public string Name, From; public double X, Y; public bool Far; }
+    public class Agent
+    {
+        public int Id, Day, Frame, Frames;
+        public string Name, To, Role, Bio, Portrait, Arrival, AltArrival, AltFlag, Requires;
+        public int[] Bonus;
+    }
+    public class Order { public string Name; public int[] Cost; }
+    public class Case
+    {
+        public int Town, Art;
+        public string Name, Text, Report;
+        public int[] Omit;
+        public Order[] Orders;
+        public Case Variant(Variant v)
+        {
+            if (v == null) return this;
+            var c = (Case)MemberwiseClone();
+            c.Text = v.Text ?? Text;
+            c.Omit = v.Omit ?? Omit;
+            c.Orders = (Order[])Orders.Clone();
+            if (v.Rite != null) c.Orders[2] = v.Rite;
+            return c;
+        }
+    }
+    public class Variant { public int Day, Index; public string Flag, Text; public int[] Omit; public Order Rite; }
+    public class Response
+    {
+        public string Key, Title, Text, Reply, Job;
+        public int[] Change;
+        public int Agent;
+    }
+    public class Day
+    {
+        public int Want, Drain;
+        public string Scene, Speech, Front;
+        public Case[] Tasks;
+        public string[] Responses;
+        public Response Decree;
+    }
+    public class Ending { public string Key, Title, Text; public int Art; }
+    public class Campaign
+    {
+        public int Goal;
+        public int[] Opening;
+        public Town[] Towns;
+        public Agent[] Agents;
+        public Day[] Days;
+        public Variant[] Alternatives;
+        public Ending[] Endings;
+        public string[] Whispers;
+        public static Campaign Read() { return Files.Resource<Campaign>("Campaign.json"); }
+    }
+    public class Plan { public int Case, Action, Person; }
+    public class Entry
+    {
+        public Plan[] Plans;
+        public string Key, Title, Text;
+        public int[] Delta, Values;
+    }
+    public class State
+    {
+        public int Version = 1, D;
+        public int[] Values;
+        public List<Plan> Plans = new List<Plan>();
+        public List<Entry> History = new List<Entry>();
+        public List<int> Hand = new List<int>();
+        public string End = "";
+        public bool Muted, Morning;
+    }
+    public class Forecast
+    {
+        public int[] Before, Values, Delta;
+        public string End;
+        public Response Report;
+    }
+    public class Game
+    {
+        public readonly Campaign Book;
+        public State S;
+        readonly Dictionary<int, Agent> agents;
+        public Day Day { get { return Book.Days[S.D]; } }
+        public Game(Campaign book)
+        {
+            Book = book;
+            agents = Book.Agents.ToDictionary(a => a.Id);
+            Restart();
+        }
+        public void Restart()
+        {
+            S = new State { Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
+        }
+        public Agent Agent(int id) { return agents[id]; }
+        public static int[] Sum(params int[][] rows)
+        {
+            int[] r = new int[5];
+            foreach (var row in rows) for (int i = 0; i < r.Length; i++) r[i] += row[i];
+            return r;
+        }
+        public static int[] Difference(int[] x, int[] y) { return x.Zip(y, (a, b) => a - b).ToArray(); }
+        public Town Town(int index, int day = -1) { return Book.Towns[Book.Days[day < 0 ? S.D : day].Tasks[index].Town]; }
+        public bool Flag(string flag, int day)
+        {
+            if (String.IsNullOrEmpty(flag)) return true;
+            if (day < 1) return false;
+            if (S.History.Count == 0) return flag == "ignored";
+            var p = S.History[0].Plans.FirstOrDefault(x => x.Case == 0);
+            string first = p == null ? "ignored" : new [] { "flour", "accuse", "offering" }[p.Action];
+            return flag == first || S.History.Take(day).Any(h => h.Key == flag);
+        }
+        public string Welcome(Agent a)
+        {
+            return a.AltArrival != null && Flag(a.AltFlag, S.D) ? a.AltArrival : a.Arrival ?? a.Bio;
+        }
+        public Case See(int index, int day = -1)
+        {
+            int d = day < 0 ? S.D : day;
+            var v = Book.Alternatives.FirstOrDefault(a => a.Day == d + 1 && a.Index == index && Flag(a.Flag, d));
+            return Book.Days[d].Tasks[index].Variant(v);
+        }
+        public List<int> Roster(int day = -1)
+        {
+            int d = day < 0 ? S.D : day;
+            var ids = Book.Agents.Where(a => a.Day <= d + 1 && Flag(a.Requires, d)).Select(a => a.Id).ToList();
+            return S.Hand.Where(ids.Contains).Concat(ids).Distinct().ToList();
+        }
+        public List<int> Newcomers()
+        {
+            return S.D == 0 ? new List<int>() : Roster().Except(Roster(S.D - 1)).ToList();
+        }
+        public bool Move(int who, int target)
+        {
+            var ids = Roster();
+            int to = ids.IndexOf(target);
+            if (who == target || to < 0 || !ids.Remove(who)) return false;
+            ids.Insert(to, who);
+            S.Hand = ids;
+            return true;
+        }
+        public Plan At(int i) { return S.Plans.Find(p => p.Case == i); }
+        public Plan Job(int id) { return S.Plans.Find(p => p.Person == id); }
+        public string Away(int id)
+        {
+            if (S.D == 0 || S.History.Count < S.D) return null;
+            Entry e = S.History[S.D - 1];
+            var special = Book.Days[S.D - 1].Decree;
+            if (special != null && e.Key == special.Key && special.Agent == id) return special.Job;
+            foreach (var p in e.Plans)
+                if (p.Person == id && Town(p.Case, S.D - 1).Far) return "Из " + Town(p.Case, S.D - 1).From;
+            return null;
+        }
+        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null; }
+        public bool Send(int i, int action, int id)
+        {
+            if (S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i > 2 || action < 0 || action > 2 || At(i) != null || !Free(id))
+                return false;
+            S.Plans.Add(new Plan { Case = i, Action = action, Person = id });
+            return true;
+        }
+        public int[] Impact(Plan p) { return Sum(See(p.Case).Orders[p.Action].Cost, Agent(p.Person).Bonus); }
+        public int[] War() { return new [] { 0, 0, -Day.Drain, 0, 0 }; }
+        public int[] Shift()
+        {
+            int ignored = Enumerable.Range(0, 3).Single(i => At(i) == null);
+            return Sum(Impact(S.Plans[0]), Impact(S.Plans[1]), See(ignored).Omit, War());
+        }
+        public List<Response> Reports()
+        {
+            var list = new List<Response>();
+            foreach (var p in S.Plans)
+            {
+                list.Add(new Response {
+                    Key = "case" + p.Case,
+                    Title = Town(p.Case).Name + " · " + new [] { "ложный донос", "показательная кара", "прикрытие обряда" }[p.Action],
+                    Text = See(p.Case).Report, Reply = Day.Responses[p.Action],
+                    Change = new [] { (Day.Want == p.Case ? 12 : 5) + (p.Action == 1 ? 2 : 0), 0, 0, new [] { 13, -6, 9 }[p.Action], 0 }
+                });
+            }
+            list.Add(new Response { Key = "truth", Title = "Не называть виновных",
+                Text = "«Нынче, государь, хвалиться нечем». Дьяк оставит страницу пустой.",
+                Reply = Day.Responses[3], Change = new [] { -12, 0, 0, -12, 0 } });
+            if (Day.Decree != null) list.Add(Day.Decree);
+            return list;
+        }
+        public string Reason(int[] v)
+        {
+            if (v[3] >= 100) return "cult";
+            if (v[0] <= 0) return "crown";
+            if (v[1] <= 0) return "church";
+            if (v[2] <= 0) return Day.Front == "Крым" ? "south" : "west";
+            if (v[4] >= Book.Goal) return "rite";
+            return S.D == Book.Days.Length - 1 ? "late" : "";
+        }
+        public Forecast Preview(int index)
+        {
+            if (S.Plans.Count != 2 || S.End != "") throw new InvalidOperationException("Сначала выдайте два поручения.");
+            var reply = Reports()[index];
+            int[] before = Sum(S.Values, Shift()), next = Sum(before, reply.Change);
+            // Clamp only once, after the report. The intermediate sum can be negative.
+            for (int i = 0; i < 4; i++) next[i] = Math.Max(0, Math.Min(next[i], 100));
+            return new Forecast { Before = before, Values = next, Delta = Difference(next, S.Values), Report = reply, End = Reason(next) };
+        }
+        public bool Seal(int index)
+        {
+            if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
+            var f = Preview(index);
+            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Key = f.Report.Key, Title = f.Report.Title,
+                Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
+            S.Values = f.Values;
+            S.End = f.End;
+            S.Plans.Clear();
+            if (S.End == "") { S.D++; S.Morning = true; }
+            return true;
+        }
+        public bool Summon()
+        {
+            if (S.End != "rite") return false;
+            S.End = "win";
+            return true;
+        }
+        // Recreate a save by replaying the player's choices. Reject incomplete or contradictory files.
+        public bool Restore(State saved)
+        {
+            if (saved == null || saved.Version != 1 || saved.D < 0 || saved.D >= Book.Days.Length) return false;
+            var probe = new Game(Book);
+            foreach (var e in saved.History)
+            {
+                if (e.Plans.Length != 2) return false;
+                foreach (var p in e.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
+                int index = probe.Reports().FindIndex(x => x.Key == e.Key);
+                if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
+                probe.S.Morning = false;
+            }
+            if (saved.End == "win") probe.Summon();
+            if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
+            foreach (var p in saved.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
+            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0)) return false;
+            probe.S.Morning = saved.Morning;
+            probe.S.Muted = saved.Muted;
+            probe.S.Hand = (saved.Hand ?? new List<int>()).Where(agents.ContainsKey).Distinct().ToList();
+            S = probe.S;
+            return true;
+        }
+    }
+
+    public static class Files
+    {
+        public static Stream Open(string name)
+        {
+            Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+            if (s == null) throw new FileNotFoundException(name);
+            return s;
+        }
+        public static T Resource<T>(string name)
+        {
+            using (var stream = Open(name)) return Read<T>(stream);
+        }
+        public static T Read<T>(Stream stream) { return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream); }
+        public static bool Load(Game game, string path)
+        {
+            try { using (var f = File.OpenRead(path)) return game.Restore(Read<State>(f)); }
+            catch (Exception) { return false; }
+        }
+        public static void Save(State state, string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp = path + ".tmp";
+            using (var file = File.Create(temp))
+            {
+                new DataContractJsonSerializer(typeof(State)).WriteObject(file, state);
+                file.Flush(true);
+            }
+            if (!File.Exists(path)) File.Move(temp, path);
+            else File.Replace(temp, path, path + ".bak", true);
+        }
+    }
+}
