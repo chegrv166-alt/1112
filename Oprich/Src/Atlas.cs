@@ -12,12 +12,13 @@ namespace Oprich
         double mapX=HomeX,mapY=HomeY,zoom=1,panX,panY,returnX,returnY;
         bool canPan,panning,traces;
         int activeZone,activeTown;
-        double FieldH { get {return H-Header-Tray;} }
+        double PaperH { get {return H-Header;} }
+        double FieldH { get {return PaperH-Tray;} }
         double MidY { get {return Header+FieldH*.5;} }
         double Unit { get {return Math.Min(FieldH/635,W/1390)*zoom;} }
         // A very wide window need not show empty space beyond the survey.
         double XUnit { get {return Math.Max(Unit*1.14,W/(East-West));} }
-        double YUnit { get {return Math.Max(Unit,FieldH/(South-North));} }
+        double YUnit { get {return Math.Max(Unit,Math.Max(FieldH/(South-North),Tray/(PaperSouth-South)));} }
         bool OverField(Point p){return p.Y>=Header&&p.Y<H-Tray&&p.X>=0&&p.X<W;}
         static double Bound(double value,double lo,double hi){return Math.Max(lo,Math.Min(hi,value));}
         void LimitView()
@@ -52,21 +53,21 @@ namespace Oprich
         void Map()
         {
             PrepareAtlas();LimitView();
-            g.PushClip(new RectangleGeometry(new Rect(0,Header,W,FieldH)));
+            g.PushClip(new RectangleGeometry(new Rect(0,Header,W,PaperH)));
             g.DrawImage(atlas,new Rect(W*.5+(West-mapX)*XUnit,MidY+(North-mapY)*YUnit,
-                (East-West)*XUnit,(South-North)*YUnit));
+                (East-West)*XUnit,(PaperSouth-North)*YUnit));
             int bottom=(int)(H-Tray);
             Wash(0,Header,W,48,0x401b05,0x401b05,125,0);
-            Wash(0,bottom-41,W,41,0x361a07,0x361a07,0,131);
-            Wash(0,Header,72,FieldH,0x331908,0x331908,116,0,true);
-            Wash(W-72,Header,72,FieldH,0x331908,0x331908,0,116,true);
-            Frame(8,Header+8,W-16,FieldH-16,Ink,1.4);
-            Frame(12,Header+12,W-24,FieldH-24,Ink,.7);
+            Wash(0,H-41,W,41,0x361a07,0x361a07,0,131);
+            Wash(0,Header,72,PaperH,0x331908,0x331908,116,0,true);
+            Wash(W-72,Header,72,PaperH,0x331908,0x331908,0,116,true);
+            Frame(8,Header+8,W-16,PaperH-16,Ink,1.4);
+            Frame(12,Header+12,W-24,PaperH-24,Ink,.7);
             for(int j=0;j<2;j++){
-                double y=j==0?Header+10:bottom-10;
+                double y=j==0?Header+10:H-10;
                 for(int i=1;i<W/36;i++)Line(i*36,y-2,i*36,y+2,Ink,2);
             }
-            if(caseId>=0)Box(0,Header,W,FieldH,0x2a180d,48);
+            if(caseId>=0)Box(0,Header,W,PaperH,0x2a180d,48);
             var towns=game.Book.Towns;
             var past=game.Marks().GroupBy(t=>t.Town).ToDictionary(t=>t.Key,t=>t.Last());
             var reserved=new List<Rect>{
@@ -178,8 +179,8 @@ namespace Oprich
             Poly(0x251d14,new Point(0,yy),new Point(211,yy),new Point(196,yy+32),new Point(211,yy+64),new Point(0,yy+64));
             Line(0,yy+3,204,yy+3,0xab844b);Line(0,yy+61,204,yy+61,0xab844b);
             Icon("sun",20,yy+15,34);T("День "+(S.D+1)+" из "+game.Book.Days.Length,66,yy+7,22,Light);
-            T("Январь 1569",67,yy+35,15,Gold,0,0,false,true);
-            zones.Add(new Hit(new Rect(0,yy,200,64),"","Январь 1569 года. Границы показаны условно."));
+            T(CalendarDate.Month,67,yy+35,15,Gold,124,0,false,true);
+            zones.Add(new Hit(new Rect(0,yy,200,64),"",CalendarDate.Full+". Границы показаны условно."));
             Compass(79,bottom-77);
             if(caseId>=0)return;
             string[] name={"＋","−","⌂"};

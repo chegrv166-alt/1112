@@ -211,6 +211,27 @@ namespace Oprich
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
             using(var f=File.Create("obj/"+name+".png"))png.Save(f);
         }
+        // With four portraits the centre of the hand is a gap through to the map.
+        void CheckDeck()
+        {
+            var overlay=new DrawingVisual();
+            using(var dc=overlay.RenderOpen()){
+                g=dc;
+                dc.PushTransform(new TranslateTransform(1-W/2,1-H+Tray/2));
+                Deck();
+                dc.Pop();
+            }
+            var sample=new RenderTargetBitmap(2,2,96,96,PixelFormats.Pbgra32);
+            sample.Render(overlay);
+            var pixels=new int[4];
+            sample.CopyPixels(pixels,8,0);
+            Checks.Must(pixels.All(p=>p==0),"transparent gap between portraits");
+            foreach(double factor in new[]{.48,1,3.4}){
+                zoom=factor;mapY=South;LimitView();
+                Checks.Must(MidY+(PaperSouth-mapY)*YUnit>=H-.01,"parchment covers the hand");
+            }
+            Home();
+        }
         void Tap(string id)
         {
             Snapshot(null);
@@ -228,6 +249,7 @@ namespace Oprich
                 cast.All(a=>String.IsNullOrEmpty(a.Portrait)||images.ContainsKey("face"+a.Id)),"independent portrait prints");
             Checks.Must(cast.SelectMany(a=>a.Voice).Distinct().Count()==cast.Length*3,"unique voices");
             Snapshot(capture?"Map":null);
+            CheckDeck();
             if(capture)Snapshot("Small",1366,768);
             for(int d=0;d<game.Book.Days.Length;d++){
                 S.D=d;

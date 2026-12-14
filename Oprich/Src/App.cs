@@ -13,12 +13,22 @@ using System.Reflection;
 using System.Threading;
 
 [assembly: AssemblyTitle("Опричь")]
-[assembly: AssemblyDescription("Зима 1569 года")]
+[assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
 [assembly: AssemblyVersion("0.7.0.0")]
 
 namespace Oprich
 {
+    // January precedes the September new year of the Byzantine era.
+    internal static class CalendarDate
+    {
+        public const string Year="Лето 7077";
+        public const string Era="от сотворения мира";
+        public const string Month="Январь";
+        public const string Date=Month+" · "+Year;
+        public const string Full=Date+" "+Era;
+    }
+
     internal static class App
     {
         [STAThread]
@@ -45,7 +55,7 @@ namespace Oprich
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
                     var window=new Window{
-                        Title="Опричь   ·   Зима 1569 года",Icon=board.Mark(64),Content=board,Background=Brushes.Black,
+                        Title="Опричь   ·   "+CalendarDate.Full,Icon=board.Mark(64),Content=board,Background=Brushes.Black,
                         MinWidth=Math.Min(900,work.Width),MinHeight=Math.Min(590,work.Height),
                         Width=Math.Min(1480,work.Width*.96),Height=Math.Min(960,work.Height*.95),
                         WindowStartupLocation=WindowStartupLocation.CenterScreen
