@@ -35,11 +35,11 @@ namespace Oprich
             {
                 var a=game.Agent(people[page]);
                 Line(l,y+483,l+span,y+483,Edge);
-                Pic("face"+a.Id,l,y+499,100,116,.36);
-                Frame(l,y+499,100,116,Gold);Cap("Пополнение",l+120,y+493);
-                T(a.Name+"  ·  "+a.Role,l+120,y+519,22,Light,310);
+                Portrait(a.Id,l,y+499,116);
+                Cap("В опричном дворе",l+134,y+492);
+                T(a.Address,l+134,y+519,22,Light,299);
                 Values(a.Bonus,l+435,y+522,span-435,true);
-                Para(game.Welcome(a),l+120,y+555,span-127,17,Paper,71);
+                Para(game.Welcome(a),l+134,y+555,span-140,17,Paper,73);
                 if(people.Count>1)Pager(l+275,y+486,span-275,people.Count);
             }
             double yy=y+h-132;
@@ -69,30 +69,6 @@ namespace Oprich
                 Button("survey","Все земли",l+188,y+570,179,55,0,"pin");
                 Button("reset","Новая партия",l+378,y+570,span-378,55,1);
             }
-        }
-        void Company()
-        {
-            const int per=4;
-            var ids=game.Roster();int pages=(ids.Count+per-1)/per;
-            double w=765,h=pages>1?753:705,x=(W-w)/2,y=(H-h)/2,l=x+34,span=w-68;
-            Cover(x,y,w,h);Cap("На службе   ·   День "+(S.D+1),l,y+25);
-            T("Опричники",l,y+55,33);T("Нажми на имя, чтобы выбрать исполнителя",l+257,y+68,16,Muted,span-257,2,false,true);
-            int row=0;
-            foreach(int id in ids.Skip(page*per).Take(per)){
-                double yy=y+112+row++*142;
-                var a=game.Agent(id);var p=game.Job(id);
-                string key="person:"+id,away=game.Away(id);
-                if(Hot(key))Box(l,yy,span,138,Edge,83);
-                Pic("face"+id,l+4,yy+10,100,116,.32);
-                Frame(l+4,yy+10,100,116,Edge);Line(l,yy-2,l+span,yy-2,Edge);
-                T(a.Name+"   ·   "+a.Role,l+128,yy+11,23,Gold,352);
-                Values(a.Bonus,l+487,yy+15,span-499,true);
-                Para(a.Bio,l+128,yy+49,span-146,17.5,Paper,53);
-                string status=away!=null?away+"   ·   Вернётся к утру":p==null?"Можно отправить":"Поручение   ·   "+game.Town(p.Case).Name;
-                T(status,l+128,yy+104,16,p==null&&away==null?Good:Muted,span-135,0,false,true);
-                if(away==null)Add(key,l,yy,span,136);
-            }
-            Pager(l,y+h-65,span,pages);
         }
         void Journal()
         {
@@ -151,12 +127,12 @@ namespace Oprich
             Cover(x,y,w,h);Cap("Тайный приказ   ·   Январь 1569",l,y+29);T("Две книги",l,y+62,33);
             Para("Ты глава опричнины. Убеди Ивана, что жестокость принесла порядок. Втайне собери 33 жертвы для Спящего за семь дней.",l,y+120,span,21,Light,75);
             Cap("Днём",l,y+212);
-            Para("Латунные знаки отмечают три дела. Выбери приказ и карту помощника, нажми «Отправить». Третий приказ даёт жертвы. Флажки отмечают местные дела опричнины и земщины. Для одного из них можно дать отдельное распоряжение без посланника.",l,y+244,span,18,Paper,104);
+            Para("Латунные знаки отмечают три дела. Выбери приказ и опричника. Его прибавка уже включена в расчёт. Третий приказ даёт жертвы. Флажки отмечают местные дела опричнины и земщины. Для одного из них можно дать распоряжение без посланника.",l,y+244,span,18,Paper,104);
             Cap("Вечером",l,y+356);
             Para("До печати приказы можно отозвать. «До» учитывает войну, оба поручения, брошенное дело и местный выбор. «Ответ» добавляет цену слов. Утром открой «Следы решений» и нажми на город, чтобы прочесть его летопись.",l,y+385,span,18,Paper,102);
             Para("Если доверие царя, поддержка церкви или сила войска упадут до нуля, ты проиграешь. При 100 пунктах подозрения культ раскроют даже в ночь обряда.",l,y+494,span,18,Bad,80);
             Line(l,y+583,l+span,y+583,Edge);
-            Para("Тяни карту мышью, меняй масштаб колёсиком. Home вернёт к Москве. Esc или правая кнопка закрывают окно. F11 включает полный экран. Ход сохраняется автоматически.",l,y+601,span,16,Muted,60,true);
+            Para("Правая кнопка на портрете открывает послужной список. Тяни карту мышью, меняй масштаб колёсиком. Home вернёт к Москве. Esc закроет окно. F11 включит полный экран. Ход сохраняется автоматически.",l,y+601,span,16,Muted,60,true);
             Button("close","Понятно",l,y+h-75,span,48,1);
         }
         void Menu()
@@ -174,7 +150,7 @@ namespace Oprich
             var ids=new[]{"close","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   Версия 0.5",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   Версия 0.6",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

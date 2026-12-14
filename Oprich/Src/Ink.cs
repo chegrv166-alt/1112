@@ -150,7 +150,8 @@ namespace Oprich
             }
             for(int i=0;i<6;i++) Crop("art","scene"+i,i%2,i/2,2,3);
             foreach(var a in game.Book.Agents)
-                if(!String.IsNullOrEmpty(a.Portrait)) Crop(a.Portrait,"face"+a.Id,a.Frame,0,a.Frames,1);
+                if(!String.IsNullOrEmpty(a.Portrait))
+                    Crop(a.Portrait,"face"+a.Id,a.Frame%a.Frames,a.Frame/a.Frames,a.Frames,a.Rows);
         }
         void Crop(string source,string key,int col,int row,int cols,int rows)
         {

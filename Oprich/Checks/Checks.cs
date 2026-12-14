@@ -166,6 +166,11 @@ namespace Oprich
         }
         public void Demo(bool capture)
         {
+            var cast=game.Book.Agents;
+            Checks.Must(cast.Select(a=>a.FullName).Distinct().Count()==cast.Length&&
+                cast.Where(a=>!String.IsNullOrEmpty(a.Portrait)).GroupBy(a=>a.Portrait+":"+a.Frame).All(g=>g.Count()==1)&&
+                cast.All(a=>String.IsNullOrEmpty(a.Portrait)||images.ContainsKey("face"+a.Id)),"independent portrait prints");
+            Checks.Must(cast.SelectMany(a=>a.Voice).Distinct().Count()==cast.Length*3,"unique voices");
             Snapshot(capture?"Map":null);
             if(capture)Snapshot("Small",1366,768);
             for(int d=0;d<game.Book.Days.Length;d++){
@@ -215,9 +220,13 @@ namespace Oprich
             Tap("close");Tap("traces");Tap("log");if(capture)Snapshot("LocalLog");Tap("close");
             game.Restart();Home();ClearCase();Show("");
             Tap("case:0");if(capture)Snapshot("Order");
+            Tap("look:0");Checks.Must(ledger&&inspected==0,"open portrait");
+            if(capture)Snapshot("Skuratov");
+            Tap("service");Tap("inspect:1");Tap("appoint");
+            Checks.Must(caseId==0&&selected==1&&S.Plans.Count==0,"choosing does not dispatch");
             Tap("order:2");Tap("person:2");Tap("send");Tap("person:2");Tap("undo:0");
             Checks.Must(S.Plans.Count==0&&caseId==0&&action==2,"Recall");
-            Tap("close");Tap("company");if(capture)Snapshot("People");Tap("close");
+            Tap("close");Tap("company");Tap("inspect:0");if(capture)Snapshot("People");Tap("close");
             Tap("menu");Tap("rules");if(capture)Snapshot("Rules");Tap("close");Tap("close");
             Tap("vow");Tap("close");
             for(int i=0;i<Checks.Victory.Length;i++){
@@ -237,11 +246,19 @@ namespace Oprich
                     Tap("close");Tap("log");if(capture&&S.D==4)Snapshot("Journal");Tap("close");
                     if(capture&&S.D==4){Snapshot("Later");Tap("traces");Snapshot("TownHistory");Tap("traces");}
                     if(S.D==4){
-                        Tap("person:5");Tap("case:2");Checks.Must(selected==5,"Luka");
+                        Tap("company");
+                        for(int man=0;man<6;man++){
+                            Tap("inspect:"+man);Checks.Must(inspected==man,"inspect officer");
+                            if(capture&&man==2)Snapshot("Retinue");
+                            Tap("service");if(capture&&man==3)Snapshot("Service");Tap("service");
+                        }
+                        Tap("appoint");Checks.Must(selected==5,"Basmanov joins");
+                        Tap("case:2");Checks.Must(selected==5,"Basmanov selected");
                         if(capture)Snapshot("Recruits",1280,800);Tap("close");
                     }
                 }
             }
+            Console.WriteLine("OK: six officers, 18 lines, portraits, personal records and assignment.");
             Tap("summon");if(capture)Snapshot("Final");
             Tap("survey");Tap("locate:0");Tap("close");Tap("close");
             Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4,"Restart");

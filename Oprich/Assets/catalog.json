@@ -5,13 +5,8 @@
     "sha": "2861f306b4aa9382631237f84dc3e81ff9218e438734ec60a4a88303503b4113"
   },
   {
-    "name": "portraits",
-    "count": 17,
-    "sha": "e81e8685fb7495d1c4ed083aa1c853326962502b462298abb54bbe57b8a23a0b"
-  },
-  {
-    "name": "recruits",
+    "name": "dvor",
     "count": 16,
-    "sha": "250bc6b8b954220c0b8a0c931a7254cdbaabf477d88bf1bc96623da4e57df745"
+    "sha": "7bbb7484f2170ff8030323fb53e78c780222793d471840b66527d30e61019e36"
   }
 ]

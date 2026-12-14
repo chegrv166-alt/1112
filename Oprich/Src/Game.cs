@@ -11,8 +11,16 @@ namespace Oprich
     public class Town { public string Name, From, Note; public int Land; public double X, Y; public bool Far; }
     public class Agent
     {
-        public int Id, Day, Frame, Frames;
-        public string Name, To, Role, Bio, Portrait, Arrival, AltArrival, AltFlag, Requires;
+        public int Id, Day, Frame, Frames, Rows;
+        public string Given, Name, Title, To, Bio, Service, Portrait, Arrival, AltArrival, AltFlag, Requires;
+        public string[] Voice;
+        public string Line(int choice)
+        {
+            string s=Voice[choice];
+            return "«"+s.TrimEnd('.')+"»"+(s.EndsWith(".")?".":"");
+        }
+        public string FullName { get {return Given+" "+Name;} }
+        public string Address { get {return String.IsNullOrEmpty(Title)?FullName:Title+" "+FullName;} }
         public int[] Bonus;
     }
     public class Order { public string Name; public int[] Cost; }
@@ -63,6 +71,13 @@ namespace Oprich
         public static Campaign Read()
         {
             var c=Files.Resource<Campaign>("Campaign.json");
+            foreach(var a in c.Agents){
+                if(String.IsNullOrWhiteSpace(a.Service)||String.IsNullOrWhiteSpace(a.Given)||String.IsNullOrWhiteSpace(a.Name)||String.IsNullOrWhiteSpace(a.To)||
+                    a.Bonus==null||a.Bonus.Length!=5||a.Voice==null||a.Voice.Length!=3||a.Voice.Any(String.IsNullOrWhiteSpace))
+                    throw new InvalidDataException("Проверьте запись опричника № "+a.Id);
+                if(!String.IsNullOrEmpty(a.Portrait)&&(a.Rows<1||a.Frames<1||a.Frame<0||a.Frame>=a.Frames*a.Rows))
+                    throw new InvalidDataException("Нет портрета для "+a.FullName);
+            }
             c.Gazette=Files.Resource<Gazette>("Parishes.json");
             c.Gazette.Check(c);
             return c;

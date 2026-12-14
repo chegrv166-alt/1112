@@ -31,7 +31,7 @@ namespace Oprich
         void CasePanel()
         {
             int i=caseId;var c=game.See(i);var town=game.Town(i);var job=game.At(i);
-            double w=646,h=447,x=PopupRight(i)?W-w-21:21,y=Header+Math.Max(92,(H-Header-Tray-h)/2-8);
+            double w=646,h=job==null&&S.Plans.Count<2?510:447,x=PopupRight(i)?W-w-21:21,y=Header+(H-Header-Tray-h)/2;
             double dx=x+290,cw=w-310;
             zones.Insert(0,new Hit(new Rect(0,Header,W,H-Header-Tray),"close",""));
             zones.Add(new Hit(new Rect(x,y,w,h),"",""));
@@ -50,8 +50,9 @@ namespace Oprich
                 Cap(job==null?"Без приказа":"Поручение выдано",dx,y+24);
                 if(job!=null)
                 {
-                    Pic("face"+job.Person,dx,y+70,65,65,.35,true);
-                    T(game.Agent(job.Person).Name,dx+80,y+78,25,Light);
+                    Portrait(job.Person,dx,y+70,65);
+                    Add("look:"+job.Person,dx,y+70,65,65,"Послужной список");
+                    T(game.Agent(job.Person).FullName,dx+80,y+78,23,Light,cw-80);
                     T(town.Far?"Дальний путь":"Вернётся к утру",dx+80,y+110,16,Muted);
                     T(c.Orders[job.Action].Name,dx,y+158,21,Light,cw);
                     Values(game.Impact(job),dx,y+196,cw);
@@ -67,7 +68,7 @@ namespace Oprich
                 Button(S.Plans.Count==2?"summary":"close",S.Plans.Count==2?"Сверить поручения":"Вернуться к карте",x+20,y+372,w-40,55,1);
                 return;
             }
-            Cap("Выбери приказ",dx,y+21);
+            Cap(selected<0?"Выбери приказ":"С учётом опричника",dx,y+21);
             for(int j=0;j<3;j++)
             {
                 string cmd="order:"+j;bool pick=j==action,rite=j==2;
@@ -78,20 +79,26 @@ namespace Oprich
                 Line(dx-4,yy+75,dx+cw,yy+75,rite?0x754533:Edge,1,173);
                 Icon(Kinds[j],dx+8,yy+23,27,col);
                 T(c.Orders[j].Name,dx+47,yy+10,18.5,Light,cw-75);
-                Values(c.Orders[j].Cost,dx+47,yy+41,cw-53,false,15);
+                Values(selected<0?c.Orders[j].Cost:Game.Sum(c.Orders[j].Cost,game.Agent(selected).Bonus),dx+47,yy+41,cw-53,false,15);
                 Diamond(dx+cw-16,yy+24,6,col);Diamond(dx+cw-16,yy+24,pick?2:5,Dark);
                 Add(cmd,dx-5,yy,cw+6,76,Actions[j]+"   ·   "+c.Orders[j].Name);
             }
             T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
-            double bx=x+w-278,by=y+370;
-            Para(town.Name+"  →  "+Lower(c.Orders[action].Name),x+21,y+381,bx-x-38,19,Paper,52);
-            if(selected<0){T("Выбери опричника",bx,by+16,20,Gold,251,1);return;}
+            double bx=x+w-278,by=y+431;
+            Para(town.Name+"  →  "+Lower(c.Orders[action].Name),x+21,by+9,bx-x-38,19,Paper,52);
+            if(selected<0){T("Выбери опричника",x+22,y+374,20,Gold,w-44,1);return;}
             var a=game.Agent(selected);bool risk=action==2;int fg=risk?Light:Dark;
+            Portrait(selected,x+20,y+363,51);
+            Add("look:"+selected,x+20,y+363,51,51,"Послужной список");
+            T(a.FullName,x+85,y+363,19,Gold,298);
+            T("Уже учтено",x+w-255,y+365,14,Muted,102,2,false,true);
+            Values(a.Bonus,x+w-235,y+365,211,true,16);
+            T(a.Line(action),x+85,y+390,16.5,Light,w-105);
+            Line(x+20,y+422,x+w-20,y+422,Edge);
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
-            Pic("face"+selected,bx+13,by+9,42,42,.35,true);Disc(bx+34,by+30,21,-1,risk?Gold:Edge);
-            T("Отправить "+a.To,bx+67,by+6,20,fg,181);
-            T(town.Far&&S.D<6?"Завтра будет в пути":"Вернётся к утру",bx+67,by+32,15,risk?Paper:0x533719,180,0,false,true);
+            T("Отправить "+a.To,bx+8,by+6,20,fg,242,1);
+            T(town.Far&&S.D<6?"Завтра будет в пути":"Вернётся к утру",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
             Add("send",bx,by,258,60);
         }
         void Summary()
@@ -106,7 +113,7 @@ namespace Oprich
                 string id="case:"+p.Case;
                 Line(l,yy,r,yy,Edge);
                 if(Hot(id))Box(l,yy,r-l-55,82,0x554025,130);
-                Pic("face"+p.Person,l+4,yy+12,55,55,.35,true);
+                Portrait(p.Person,l+4,yy+12,55);
                 T(game.Town(p.Case).Name+" · "+game.Agent(p.Person).Name,l+72,yy+12,21,Gold,295);
                 T(game.See(p.Case).Orders[p.Action].Name,l+72,yy+44,17,Paper,270);
                 Values(game.Impact(p),l+345,yy+45,r-l-402,true,15);

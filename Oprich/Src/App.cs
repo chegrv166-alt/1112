@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription("Зима 1569 года")]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.0.0")]
 
 namespace Oprich
 {
@@ -268,7 +268,14 @@ namespace Oprich
                     var p=game.At(n);
                     if(p!=null){S.Plans.Remove(p);OpenCase(n,p.Person);action=p.Action;Save();}
                     break;
-                case "summary":case "menu":case "company":case "vow":case "restart":Show(parts[0]);break;
+                case "summary":case "menu":case "vow":case "restart":Show(parts[0]);break;
+                case "company":OpenRoll();break;
+                case "look":OpenRoll(n);break;
+                case "service":ledger=!ledger;break;
+                case "inspect":inspected=n;break;
+                case "appoint":
+                    if(caseId<0&&selected==inspected)selected=-1;
+                    Choose(inspected);break;
                 case "rules":case "log":from=screen;Show(parts[0]);break;
                 case "court":if(S.Plans.Count==2){report=0;Show("court");}break;
                 case "say":report=n;warning=false;break;
@@ -278,7 +285,7 @@ namespace Oprich
                     sealStart=Now;pressedSeal=false;timer.Start();break;
                 case "summon":if(game.Summon()){Save();Show("end");}break;
                 case "reset":game.Restart();ClearCase();traces=false;Home();first=0;Save();Show("");break;
-                case "page":page=n;break;
+                case "page":page=n;if(screen=="company")inspected=game.Roster()[page*RollSize];break;
                 case "scroll":Scroll(n);break;
                 case "sound":S.Muted=!S.Muted;Save();break;
                 case "full":Fullscreen();break;
@@ -324,7 +331,13 @@ namespace Oprich
         protected override void OnMouseDown(MouseButtonEventArgs e)
         {
             if(sealStart>=0)return;
-            if(e.ChangedButton==MouseButton.Right){if(drag||canPan)CancelDrag();else Dismiss();return;}
+            if(e.ChangedButton==MouseButton.Right){
+                var hit=Find(Local(e.GetPosition(this)));
+                if(dragWho>=0||canPan)CancelDrag();
+                else if(screen==""&&hit!=null&&hit.Id.StartsWith("person:"))Do("look:"+hit.Id.Substring(7));
+                else Dismiss();
+                return;
+            }
             if(e.ChangedButton!=MouseButton.Left)return;
             Focus();keyFocus="";tipOn=false;help="";
             origin=Local(e.GetPosition(this));var zone=Find(origin);down=zone==null?"":zone.Id;

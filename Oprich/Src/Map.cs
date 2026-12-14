@@ -133,7 +133,7 @@ namespace Oprich
             Icon("crown",31,y+131,26);
             Para("Царь ждёт вестей из "+game.Town(game.Day.Want).From,66,y+122,174,17,Gold,52);
             Add("case:"+game.Day.Want,26,y+117,213,66);
-            double leftEdge=244,room=W-488,step=142;
+            double leftEdge=244,room=W-488,step=Math.Min(164,Math.Max(136,room/Math.Max(1,ids.Count)));
             slots=(int)Math.Floor(room/step);
             bool more=ids.Count>slots;
             if(more)slots=Math.Max(1,(int)Math.Floor((room-76)/step));
@@ -151,11 +151,11 @@ namespace Oprich
                 bool pick=selected==id;
                 if(dragWho==id&&drag)g.PushOpacity(.36);
                 double cy=y-1-(pick?14:Hot("person:"+id)?9:0);
-                Card(id,x,cy,130,184,false);
+                Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=p==null?a.Name+" · "+a.Role+". "+a.Bio:game.Town(p.Case).Name+" · "+game.See(p.Case).Orders[p.Action].Name;
-                Add("person:"+id,x,cy,130,184,caseId>=0?"":note);
+                string note=p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.See(p.Case).Orders[p.Action].Name;
+                Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;
             Wash(bx,by,207,87,ready?0x9d341f:Hot("summary")?0x624829:0x493720,ready?0x622013:0x2d2216);
@@ -170,35 +170,6 @@ namespace Oprich
         {
             Box(x,y,36,64,Hot(id)?Edge:0x35291c,240,2);Frame(x,y,36,64,Edge);
             T(right?"›":"‹",x,y+6,38,Gold,36,1);Add(id,x,y,36,64);
-        }
-        void Card(int id,double x,double y,double w,double h,bool ghost)
-        {
-            var a=game.Agent(id);var p=game.Job(id);
-            string away=game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
-            bool hot=!ghost&&Hot("person:"+id);
-            double bottom=y+h;
-            if(pick||hot) Haze(x+w/2,y+h/2,w*.82,h*.83,0xd5973f,147);
-            Box(x-2,y+3,w+4,h+1,0x100b06,190,7);
-            Box(x,y,w,h,pick?0x46321a:0x1d1710,255,6);
-            Pic("face"+id,x+5,y+5,w-10,h*.61,.35);
-            if(busy)Box(x+5,y+5,w-10,h*.62,0x151514,138);
-            Wash(x+4,y+h*.405,w-8,h*.26,pick?0x46321a:0x1d1710,pick?0x46321a:0x1d1710,0,255);
-            Frame(x,y,w,h,pick?0xffdc92:hot?Gold:busy?Edge:0xb18a50,pick?2.1:1.3,6);
-            Frame(x+4,y+4,w-8,h-8,pick?Gold:Edge,1,3);
-            foreach(double xx in new[]{x+7,x+w-7})foreach(double yy in new[]{y+7,bottom-7})Diamond(xx,yy,2.8,Gold);
-            T(a.Name,x+6,bottom-77,23,Light,w-12,1);
-            T(p!=null?game.Town(p.Case).Name:away??a.Role,x+6,bottom-49,16,Gold,w-12,1);
-            if(!busy)
-            {
-                int count=a.Bonus.Count(n=>n!=0);
-                double ww=Math.Min(w-17,count==1?47:100);
-                Values(a.Bonus,x+(w-ww)*.5,bottom-28,ww,false,16,false);
-            }
-            else T(p!=null?"В пути":"До утра",x+6,bottom-29,15,Muted,w-12,1,false,true);
-            if(pick){Disc(x+w-17,y+17,11,Gold,Dark);Icon("done",x+w-25,y+9,16,Dark);}
-            if(!ghost&&game.Newcomers().Contains(id)&&!busy){
-                Box(x+2,y,69,21,0x68451e,247,2);T("Новичок",x+2,y+1,13,Light,69,1,true,true);
-            }
         }
     }
 }
