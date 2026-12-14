@@ -150,7 +150,7 @@ namespace Oprich
             var ids=new[]{"close","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   Версия 0.6",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   Версия 0.7",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

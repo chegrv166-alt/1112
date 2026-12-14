@@ -93,7 +93,8 @@ namespace Oprich
             var h=game.Local(z);var town=game.Book.Towns[h.Town];
             double w=720,height=518,x=(W-w)*.5,y=(H-height)*.5,l=x+34,span=w-68;
             Cover(x,y,w,height);
-            Cap(game.LandName(h.Town)+"   ·   "+town.Name,l,y+28,span-60);
+            Cap(game.LandName(h.Town)+"   ·   "+town.Name,l,y+28,span-178);
+            HistoryNote(h.Basis,x+w-196,y+24);
             T(h.Title,l,y+62,33,Light,span);
             Para(h.Story,l,y+119,span,20,Paper,112);
             bool mine=S.Writ!=null&&S.Writ.Zone==z;

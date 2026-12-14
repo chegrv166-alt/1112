@@ -28,6 +28,13 @@ namespace Oprich
             Panel(x,y,w,h);
             if(close)IconButton("close","close",x+w-56,y+10,"Закрыть    ·    Esc");
         }
+        void HistoryNote(int basis,double x,double y)
+        {
+            Box(x,y,121,28,Dark,229,2);
+            Icon("book",x+7,y+5,18,Gold);
+            T("Основа дела",x+31,y+4,15,Light,85);
+            Hint(x,y,121,28,game.Book.Origins[basis]+" Сюжет дела вымышлен.");
+        }
         void CasePanel()
         {
             int i=caseId;var c=game.See(i);var town=game.Town(i);var job=game.At(i);
@@ -38,6 +45,7 @@ namespace Oprich
             tips.RemoveAll(t=>t.Area.IntersectsWith(new Rect(x,y,w,h)));
             Panel(x,y,w,h);
             Pic("scene"+c.Art,x+5,y+5,261,123);Wash(x+5,y+86,261,42,Dark,Dark,0,234);
+            HistoryNote(c.Basis,x+12,y+12);
             Box(x+5,y+126,261,227,0x15120f,150);
             Line(x+266,y+6,x+266,y+354,Edge,1,156);
             Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,204);

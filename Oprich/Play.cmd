@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if exist "bin\Oprich.exe" if exist "bin\0.6.ok" goto ready
+if exist "bin\Oprich.exe" if exist "bin\0.7.ok" goto ready
 call build.cmd
 if errorlevel 1 (
   pause

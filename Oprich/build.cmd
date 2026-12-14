@@ -18,5 +18,5 @@ set "DATA=/resource:Content\Campaign.json,Campaign.json /resource:Content\Emblem
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /define:VERIFY /target:exe /out:obj\Check.exe Src\*.cs Checks\Checks.cs || exit /b 1
 obj\Check.exe %* || exit /b 1
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /target:winexe /win32icon:obj\seal.ico /win32manifest:Src\app.manifest /out:bin\Oprich.exe Src\*.cs || exit /b 1
->bin\0.6.ok echo 0.6
+>bin\0.7.ok echo 0.7
 echo Built bin\Oprich.exe

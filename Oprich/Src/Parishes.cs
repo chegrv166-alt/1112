@@ -9,7 +9,7 @@ namespace Oprich
     public class Writ { public int Zone, Choice; }
     public class Hearing
     {
-        public int Town;
+        public int Town, Basis;
         public string Title, Story;
         public string[] Echo;
         public Measure[] Choices, Replies;
@@ -32,7 +32,7 @@ namespace Oprich
                 if(Duties[z].Length!=book.Days.Length)throw new InvalidDataException("Не хватает местных дел.");
                 for(int d=0;d<book.Days.Length;d++){
                     var h=Duties[z][d];
-                    if(book.Towns[h.Town].Land!=1-z || book.Days[d].Tasks.Any(t=>t.Town==h.Town)||
+                    if(h.Basis<1||h.Basis>=book.Origins.Length||book.Towns[h.Town].Land!=1-z || book.Days[d].Tasks.Any(t=>t.Town==h.Town)||
                        h.Choices.Length!=2 || (h.Echo==null)!=(h.Replies==null) ||
                        (h.Echo!=null&&(h.Echo.Length!=2||h.Replies.Length!=2))||
                        h.Choices.Concat(h.Replies??new Measure[0]).Any(c=>c.Cost.Length!=5 || c.Kind<0 || c.Kind>3))
@@ -60,7 +60,7 @@ namespace Oprich
                     if(w==null||w.Zone!=zone||list[d].Town!=h.Town)continue;
                     var choices=(Measure[])h.Choices.Clone();
                     choices[w.Choice]=h.Replies[w.Choice];
-                    return new Hearing{Town=h.Town,Title=h.Title,Story=h.Echo[w.Choice],Choices=choices};
+                    return new Hearing{Town=h.Town,Basis=h.Basis,Title=h.Title,Story=h.Echo[w.Choice],Choices=choices};
                 }
             return h;
         }

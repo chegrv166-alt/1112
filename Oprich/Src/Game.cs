@@ -23,11 +23,11 @@ namespace Oprich
         public string Address { get {return String.IsNullOrEmpty(Title)?FullName:Title+" "+FullName;} }
         public int[] Bonus;
     }
-    public class Order { public string Name; public int[] Cost; }
+    public class Order { public string Name, Report, Reply; public int[] Cost; }
     public class Case
     {
-        public int Town, Art;
-        public string Name, Text, Report;
+        public int Town, Art, Basis;
+        public string Name, Text;
         public int[] Omit;
         public Order[] Orders;
         public Case Variant(Variant v)
@@ -41,7 +41,7 @@ namespace Oprich
             return c;
         }
     }
-    public class Variant { public int Day, Index; public string Flag, Text; public int[] Omit; public Order Rite; }
+    public class Variant { public int Day, Index; public int[] After; public string Flag, Text; public int[] Omit; public Order Rite; }
     public class Response
     {
         public string Key, Title, Text, Reply, Job;
@@ -53,7 +53,7 @@ namespace Oprich
         public int Want, Drain;
         public string Scene, Speech, Front;
         public Case[] Tasks;
-        public string[] Responses;
+        public string Truth, Answer;
         public Response Decree;
     }
     public class Ending { public string Key, Title, Text; public int Art; }
@@ -66,8 +66,12 @@ namespace Oprich
         public Day[] Days;
         public Variant[] Alternatives;
         public Ending[] Endings;
-        public string[] Whispers;
+        public string[] Whispers, Origins;
         public Gazette Gazette;
+        static bool Valid(Order o)
+        {
+            return o.Cost.Length==5&&!String.IsNullOrWhiteSpace(o.Name)&&!String.IsNullOrWhiteSpace(o.Report)&&!String.IsNullOrWhiteSpace(o.Reply);
+        }
         public static Campaign Read()
         {
             var c=Files.Resource<Campaign>("Campaign.json");
@@ -80,6 +84,21 @@ namespace Oprich
             }
             c.Gazette=Files.Resource<Gazette>("Parishes.json");
             c.Gazette.Check(c);
+            for(int d=0;d<c.Days.Length;d++){
+                var day=c.Days[d];
+                if(day.Tasks.Length!=3||String.IsNullOrWhiteSpace(day.Truth)||String.IsNullOrWhiteSpace(day.Answer))
+                    throw new InvalidDataException("Нет доклада за день "+(d+1));
+                foreach(var t in day.Tasks){
+                    if(t.Basis<1||t.Basis>=c.Origins.Length||t.Orders.Length!=3||t.Orders.Any(o=>!Valid(o)))
+                        throw new InvalidDataException("Неполное дело "+t.Name);
+                }
+            }
+            foreach(var v in c.Alternatives){
+                var a=v.After;
+                if(v.Day<1||v.Day>c.Days.Length||v.Index<0||v.Index>2||(v.Rite!=null&&!Valid(v.Rite))||
+                   (a==null?String.IsNullOrEmpty(v.Flag):a.Length!=3||a[0]<1||a[0]>=v.Day||a[1]<0||a[1]>2||a[2]<0||a[2]>3))
+                    throw new InvalidDataException("Неверная связь дел в день "+v.Day);
+            }
             return c;
         }
     }
@@ -139,17 +158,27 @@ namespace Oprich
             if (day < 1) return false;
             if (S.History.Count == 0) return flag == "ignored";
             var p = S.History[0].Plans.FirstOrDefault(x => x.Case == 0);
-            string first = p == null ? "ignored" : new [] { "flour", "accuse", "offering" }[p.Action];
+            string first = p == null ? "ignored" : new [] { "remount", "accuse", "offering" }[p.Action];
             return flag == first || S.History.Take(day).Any(h => h.Key == flag);
         }
         public string Welcome(Agent a)
         {
             return a.AltArrival != null && Flag(a.AltFlag, S.D) ? a.AltArrival : a.Arrival ?? a.Bio;
         }
+        // After encodes [day from 1, case from 0, order from 0 or 3 for no order].
+        // Read only sealed days, including when rebuilding old entries in the chronicle.
+        bool Matches(Variant v,int day)
+        {
+            var a=v.After;
+            if(a==null)return Flag(v.Flag,day);
+            if(a[0]>day||a[0]>S.History.Count)return false;
+            var p=S.History[a[0]-1].Plans.FirstOrDefault(x=>x.Case==a[1]);
+            return a[2]==(p==null?3:p.Action);
+        }
         public Case See(int index, int day = -1)
         {
             int d = day < 0 ? S.D : day;
-            var v = Book.Alternatives.FirstOrDefault(a => a.Day == d + 1 && a.Index == index && Flag(a.Flag, d));
+            var v = Book.Alternatives.FirstOrDefault(a => a.Day == d + 1 && a.Index == index && Matches(a,d));
             return Book.Days[d].Tasks[index].Variant(v);
         }
         public List<int> Roster(int day = -1)
@@ -203,16 +232,17 @@ namespace Oprich
             var list = new List<Response>();
             foreach (var p in S.Plans)
             {
+                var order=See(p.Case).Orders[p.Action];
                 list.Add(new Response {
                     Key = "case" + p.Case,
                     Title = Town(p.Case).Name + " · " + new [] { "ложный донос", "показательная кара", "прикрытие обряда" }[p.Action],
-                    Text = See(p.Case).Report, Reply = Day.Responses[p.Action],
+                    Text = order.Report, Reply = order.Reply,
                     Change = new [] { (Day.Want == p.Case ? 12 : 5) + (p.Action == 1 ? 2 : 0), 0, 0, new [] { 13, -6, 9 }[p.Action], 0 }
                 });
             }
             list.Add(new Response { Key = "truth", Title = "Не называть виновных",
-                Text = "«Нынче, государь, хвалиться нечем». Дьяк оставит страницу пустой.",
-                Reply = Day.Responses[3], Change = new [] { -12, 0, 0, -12, 0 } });
+                Text = Day.Truth,
+                Reply = Day.Answer, Change = new [] { -12, 0, 0, -12, 0 } });
             if (Day.Decree != null) list.Add(Day.Decree);
             return list;
         }

@@ -41,6 +41,28 @@ namespace Oprich
             }
             Console.WriteLine("OK: {0} report forecasts match the previous campaign.",count);
         }
+        static void Cases(Campaign c)
+        {
+            var game=new Game(c);
+            var orders=c.Days.SelectMany(d=>d.Tasks).SelectMany(t=>t.Orders).ToArray();
+            Must(orders.Length==63 && c.Gazette.Duties.Sum(row=>row.Length)==14,"week of cases");
+            Must(orders.Select(o=>o.Report).Distinct().Count()==63 && orders.Select(o=>o.Reply).Distinct().Count()==63,"unique testimony");
+            for(int d=0;d<c.Days.Length;d++)for(int i=0;i<3;i++)for(int a=0;a<3;a++){
+                game.Restart();game.S.D=d;
+                Must(game.Send(i,a,0),"dispatch");
+                var order=game.See(i).Orders[a];var report=game.Reports()[0];
+                Must(report.Text==order.Report&&report.Reply==order.Reply,"order at audience");
+            }
+            foreach(var v in c.Alternatives.Where(x=>x.After!=null)){
+                game.Restart();game.S.D=v.Day-1;
+                for(int d=0;d<game.S.D;d++)game.S.History.Add(new Entry{Plans=new Plan[0]});
+                var a=v.After;var cause=game.S.History[a[0]-1];
+                for(int choice=0;choice<=3;choice++){
+                    cause.Plans=choice==3?new Plan[0]:new[]{new Plan{Case=a[1],Action=choice}};
+                    Must((game.See(v.Index).Text==v.Text)==(a[2]==choice),"prior order changes petition");
+                }
+            }
+        }
         static void Play(Campaign c)
         {
             var game=new Game(c);
@@ -55,8 +77,8 @@ namespace Oprich
                 Files.Save(game.S,save);
                 var resumed=new Game(c);Must(Files.Load(resumed,save)&&resumed.S.Hand.First()==2,"replay");
                 game=resumed;game.S.Morning=false;
-                if(game.S.D==2)Must(game.Away(1)!=null&&game.Newcomers().SequenceEqual(new[]{4})&&game.See(0).Text.Contains("хлебник"),"flour and bell");
-                if(game.S.D==4)Must(game.Newcomers().SequenceEqual(new[]{5})&&game.See(0).Text.Contains("колокол"),"bell keeper");
+                if(game.S.D==2)Must(game.Away(1)!=null&&game.Newcomers().SequenceEqual(new[]{4})&&game.See(0).Text.Contains("конюх служит"),"groom in service");
+                if(game.S.D==4)Must(game.Newcomers().SequenceEqual(new[]{5})&&game.See(0).Text.Contains("присягали Грязному"),"forced testimony");
             }
             Must(game.S.End=="rite"&&game.S.Values[4]==33&&game.Summon()&&!game.Summon(),"winning route");
             Must(Files.Load(new Game(c),save+".bak"),"backup");
@@ -136,7 +158,7 @@ namespace Oprich
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Play(c);Districts(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);
             var view=new Board(new Game(c),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             return 0;
