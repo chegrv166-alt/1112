@@ -65,8 +65,9 @@ namespace Oprich
             Totals(l,y+469,span,S.Values);
             if(rite)Button("summon","Призвать Спящего",l,y+570,span,55,2,"rite");
             else{
-                Button("log","Летопись",l,y+570,253,55,0,"book");
-                Button("reset","Новая партия",l+266,y+570,span-266,55,1);
+                Button("log","Летопись",l,y+570,177,55,0,"book");
+                Button("survey","Все земли",l+188,y+570,179,55,0,"pin");
+                Button("reset","Новая партия",l+378,y+570,span-378,55,1);
             }
         }
         void Company()
@@ -96,7 +97,7 @@ namespace Oprich
         void Journal()
         {
             int count=S.History.Count;
-            double w=735,h=count==0?322:721,x=(W-w)/2,y=(H-h)/2,l=x+34,span=w-68;
+            double w=735,h=count==0?322:766,x=(W-w)/2,y=(H-h)/2,l=x+34,span=w-68;
             Cover(x,y,w,h);Cap("Зима 1569 года",l,y+26);T("Летопись",l,y+56,34);
             if(count==0)
             {
@@ -119,6 +120,12 @@ namespace Oprich
             }
             Line(l,yy,l+span,yy,Edge);
             T("Война   ·   "+day.Front,l,yy+12,17,Muted);Values(new[]{0,0,-day.Drain,0,0},l+466,yy+11,span-466,true);
+            if(e.Writ!=null){
+                var local=game.Local(e.Writ.Zone,d);var pick=local.Choices[e.Writ.Choice];
+                yy+=41;
+                T(game.Book.Towns[local.Town].Name+"  ·  "+pick.Text,l,yy+11,17,Gold,417);
+                Values(pick.Cost,l+429,yy+11,span-429,true,16);
+            }
             Cap(e.Title,l,yy+55);Para(e.Text,l,yy+88,span,19,Paper,86);
             Totals(l,yy+186,span,e.Values,e.Delta);
             if(count>1)Pager(l,y+h-67,span,count);else Button("close","Закрыть",l,y+h-71,span,46);
@@ -134,7 +141,7 @@ namespace Oprich
             T(S.Values[4]+" из "+game.Book.Goal,l,y+405,22,Red);
             double step=(span-132)/game.Book.Goal;
             for(int i=0;i<game.Book.Goal;i++)Diamond(l+128+step*i,y+418,Math.Min(5,step*.41),i<S.Values[4]?Red:Edge);
-            int extra=S.Plans.Sum(p=>game.Impact(p)[4]);
+            int extra=S.Plans.Sum(p=>game.Impact(p)[4])+game.LocalChange()[4];
             Para("Собери 33 жертвы до конца седьмого дня. Для обряда выбирай третий приказ в деле. "+(extra>0?"Сегодня в книгу добавится ещё "+extra+" "+Word(extra,"имя","имени","имён")+".":"Не дай подозрению достичь 100."),l,y+464,span,18,Paper,75);
             Button("close","Скрыть книгу",l,y+556,span,55,1,"book");
         }
@@ -144,12 +151,12 @@ namespace Oprich
             Cover(x,y,w,h);Cap("Тайный приказ   ·   Январь 1569",l,y+29);T("Две книги",l,y+62,33);
             Para("Ты глава опричнины. Убеди Ивана, что жестокость принесла порядок. Втайне собери 33 жертвы для Спящего за семь дней.",l,y+120,span,21,Light,75);
             Cap("Днём",l,y+212);
-            Para("Открой дело по латунному знаку и выбери приказ. Нажми на карту опричника или перетащи её на город. Нажми «Отправить». У тебя две печати на три дела. Бонус помощника прибавляется к приказу. Третий приказ даёт жертвы.",l,y+244,span,18,Paper,104);
+            Para("Латунные знаки отмечают три дела. Выбери приказ и карту помощника, нажми «Отправить». Третий приказ даёт жертвы. Флажки отмечают местные дела опричнины и земщины. Для одного из них можно дать отдельное распоряжение без посланника.",l,y+244,span,18,Paper,104);
             Cap("Вечером",l,y+356);
-            Para("Пока доклад не скреплён печатью, поручения можно отозвать. В расчёте «До» уже есть война, приказы и брошенное дело. «Ответ» добавляет цену твоих слов. Только после этого шкалы ограничиваются значениями от 0 до 100.",l,y+385,span,18,Paper,102);
+            Para("До печати приказы можно отозвать. «До» учитывает войну, оба поручения, брошенное дело и местный выбор. «Ответ» добавляет цену слов. Утром открой «Следы решений» и нажми на город, чтобы прочесть его летопись.",l,y+385,span,18,Paper,102);
             Para("Если доверие царя, поддержка церкви или сила войска упадут до нуля, ты проиграешь. При 100 пунктах подозрения культ раскроют даже в ночь обряда.",l,y+494,span,18,Bad,80);
             Line(l,y+583,l+span,y+583,Edge);
-            Para("Esc или правая кнопка — закрыть окно. F11 — полный экран. Карты можно переставлять мышью или сочетанием Alt и стрелок. Ход сохраняется автоматически.",l,y+601,span,16,Muted,60,true);
+            Para("Тяни карту мышью, меняй масштаб колёсиком. Home вернёт к Москве. Esc или правая кнопка закрывают окно. F11 включает полный экран. Ход сохраняется автоматически.",l,y+601,span,16,Muted,60,true);
             Button("close","Понятно",l,y+h-75,span,48,1);
         }
         void Menu()
@@ -167,7 +174,7 @@ namespace Oprich
             var ids=new[]{"close","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   Версия 0.4",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   Версия 0.5",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

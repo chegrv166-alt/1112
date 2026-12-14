@@ -40,11 +40,14 @@ namespace Oprich
                 else if(screen=="company") Company();
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();
+                else if(screen=="local") HearingPanel();
+                else if(screen=="town") TownPanel();
+                else if(screen=="survey") SurveyPanel();
                 else Menu();
             }
             if(notice!=""&&sealStart<0)
             {
-                double nw=Measure(notice,18)+46, ny=caseId<0?H-Tray-85:Header+12;
+                double nw=Measure(notice,18)+46, ny=Header+20;
                 Box((W-nw)/2,ny,nw,43,Dark,247,3);Frame((W-nw)/2,ny,nw,43,Edge);
                 T(notice,(W-nw)/2,ny+10,18,Gold,nw,1);
             }
@@ -116,86 +119,6 @@ namespace Oprich
             Disc(0,0,5,0xcfaa71,c,1.5);
             T("С",-10,-54,13,c,20,1,true);T("Ю",-10,38,13,c,20,1,true);
             T("З",-55,-8,13,c,20,1,true);T("В",35,-8,13,c,20,1,true);g.Pop();
-        }
-        void Map()
-        {
-            double h=H-Header-Tray,w=Math.Min(W,h*2.19),x0=(W-w)*.5;
-            g.PushClip(new RectangleGeometry(new Rect(0,Header,W,h)));
-            g.DrawImage(images["map"],new Rect(0,Header,W,h));
-            // Shift the atlas with the city markers so a floating case never covers the central seal.
-            if(caseId>=0){
-                bool east=game.Town(caseId).X<51;
-                double clearance=Math.Max(0,780-W/2);
-                x0+=east?-clearance:clearance;
-            }
-            if(x0!=0)
-            {
-                Box(0,Header,W,h,0xc0a172,213);
-                var mask=new LinearGradientBrush();
-                mask.StartPoint=new Point(0,0); mask.EndPoint=new Point(1,0);
-                mask.GradientStops.Add(new GradientStop(Colors.Transparent,0));mask.GradientStops.Add(new GradientStop(Colors.Black,.065));
-                mask.GradientStops.Add(new GradientStop(Colors.Black,.935));mask.GradientStops.Add(new GradientStop(Colors.Transparent,1));
-                g.PushOpacityMask(mask);g.DrawImage(images["map"],new Rect(x0,Header,w,h));g.Pop();
-            }
-            Wash(0,Header,W,54,0x301707,0x301707,127,0);
-            Wash(0,Header+h-47,W,47,0x301707,0x301707,0,117);
-            Wash(0,Header,77,h,0x301707,0x301707,101,0,true);Wash(W-77,Header,77,h,0x301707,0x301707,0,101,true);
-            if(caseId>=0)Box(0,Header,W,h,0x2a180d,60);
-            // The dark dashed route belongs to the current assignment only.
-            foreach(var p in S.Plans)
-            {
-                var place=game.Town(p.Case);if(place==game.Book.Towns[0])continue;
-                double sx=x0+w*.485,sy=Header+h*.49,ex=x0+w*place.X/100,ey=Header+h*place.Y/100-27;
-                var path=new StreamGeometry();
-                using(var ctx=path.Open()){
-                    ctx.BeginFigure(new Point(sx,sy),false,false);
-                    ctx.QuadraticBezierTo(new Point((sx+ex)/2,Math.Min(ey,sy)-40),new Point(ex,ey),true,true);
-                }
-                var pen=Stroke(0x51331d,2.4);pen.DashStyle=new DashStyle(new[]{3.0,4.0},0);g.DrawGeometry(null,pen,path);
-            }
-            for(int j=0;j<game.Book.Towns.Length;j++)
-            {
-                var town=game.Book.Towns[j];int i=Array.FindIndex(game.Day.Tasks,row=>row.Town==j);
-                double x=x0+w*town.X/100,y=Header+h*town.Y/100;
-                string name=town.Name;double tw=Measure(name,23,true)+26;
-                Haze(x,y+14,tw*.93,33,0xf5dfb6,230);
-                if(i<0){T(name,x-tw/2,y,23,0x382314,tw,1,true);continue;}
-                bool chosen=i==caseId,hot=Hot("case:"+i);
-                var p=game.At(i);var c=game.See(i);
-                string sign=p!=null?"done":c.Town==0?"crown":Crests[c.Art];
-                if(chosen)
-                {
-                    Ribbon(name,x-tw*.56,y-1,tw*1.12,35,0x792618,Light,23);Seal(x,y-38,33,sign,false);
-                }
-                else
-                {
-                    double r=hot?24:20;
-                    Haze(x,y-21,r*1.6,r*1.65,0x211003,203);
-                    Disc(x,y-23,r+2,0x593719);Disc(x,y-25,r,0xd3a35b,0xffdb91);
-                    Disc(x,y-25,r-3,p==null?(hot?0xffde9d:0xeac079):0x32271b,0x754421,1.3);
-                    Icon(sign,x-r*.65,y-25-r*.65,r*1.3,p==null?0x382212:Gold);
-                    T(name,x-tw/2,y,23,0x2a180e,tw,1,true);
-                    string task=p!=null?game.Agent(p.Person).Name:S.Plans.Count<2?c.Name:"Без приказа";
-                    double len=Measure(task,16)+32;
-                    Ribbon(task,x-len/2,y+31,len,28,hot?0x59401f:0x2a2015,hot?Light:0xffe6b5,16);
-                    tw=Math.Max(tw,len);
-                }
-                string title=town.Name+" · "+c.Name+(p!=null?" · "+game.Agent(p.Person).Name:town.Far&&S.D<6?" · Дальняя дорога займёт и завтрашний день.":"");
-                Add("case:"+i,x-tw/2-9,y-75,tw+18,136,chosen?"":title);
-            }
-            double yy=Header+20;
-            Poly(0x221b13,new Point(0,yy),new Point(211,yy),new Point(195,yy+32),new Point(211,yy+64),new Point(0,yy+64));
-            Line(0,yy+3,204,yy+3,0xab844b);Line(0,yy+61,204,yy+61,0xab844b);
-            Icon("sun",20,yy+15,34);T("День "+(S.D+1)+" из "+game.Book.Days.Length,66,yy+7,22,Light);
-            T("Январь 1569",67,yy+35,15,Gold,0,0,false,true);
-            double bx=W-261;Box(bx,yy,239,64,Hot("vow")?0x39271a:0x211712);
-            Frame(bx+3,yy+3,233,58,Edge);Icon("rite",bx+15,yy+13,38,0xd8a267);
-            T("Призвать Спящего",bx+63,yy+8,18,Light);
-            int rem=Math.Max(0,game.Book.Goal-S.Values[4]);
-            T(rem+" "+Word(rem,"жертва","жертвы","жертв")+" до обряда",bx+63,yy+33,15,Paper,0,0,false,true);
-            Add("vow",bx,yy,239,64,"Чёрная книга");
-            Compass(79,Header+h-78);
-            g.Pop();
         }
         void Deck()
         {

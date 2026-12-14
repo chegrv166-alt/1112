@@ -8,7 +8,7 @@ using System.Runtime.Serialization.Json;
 namespace Oprich
 {
     // Only story data is embedded. The executable never evaluates scripts.
-    public class Town { public string Name, From; public double X, Y; public bool Far; }
+    public class Town { public string Name, From, Note; public int Land; public double X, Y; public bool Far; }
     public class Agent
     {
         public int Id, Day, Frame, Frames;
@@ -59,12 +59,20 @@ namespace Oprich
         public Variant[] Alternatives;
         public Ending[] Endings;
         public string[] Whispers;
-        public static Campaign Read() { return Files.Resource<Campaign>("Campaign.json"); }
+        public Gazette Gazette;
+        public static Campaign Read()
+        {
+            var c=Files.Resource<Campaign>("Campaign.json");
+            c.Gazette=Files.Resource<Gazette>("Parishes.json");
+            c.Gazette.Check(c);
+            return c;
+        }
     }
     public class Plan { public int Case, Action, Person; }
     public class Entry
     {
         public Plan[] Plans;
+        public Writ Writ;
         public string Key, Title, Text;
         public int[] Delta, Values;
     }
@@ -77,6 +85,7 @@ namespace Oprich
         public List<int> Hand = new List<int>();
         public string End = "";
         public bool Muted, Morning;
+        public Writ Writ;
     }
     public class Forecast
     {
@@ -84,7 +93,7 @@ namespace Oprich
         public string End;
         public Response Report;
     }
-    public class Game
+    public partial class Game
     {
         public readonly Campaign Book;
         public State S;
@@ -172,7 +181,7 @@ namespace Oprich
         public int[] Shift()
         {
             int ignored = Enumerable.Range(0, 3).Single(i => At(i) == null);
-            return Sum(Impact(S.Plans[0]), Impact(S.Plans[1]), See(ignored).Omit, War());
+            return Sum(Impact(S.Plans[0]), Impact(S.Plans[1]), See(ignored).Omit, War(), LocalChange());
         }
         public List<Response> Reports()
         {
@@ -214,11 +223,11 @@ namespace Oprich
         {
             if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
             var f = Preview(index);
-            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Key = f.Report.Key, Title = f.Report.Title,
+            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Key = f.Report.Key, Title = f.Report.Title,
                 Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
             S.Values = f.Values;
             S.End = f.End;
-            S.Plans.Clear();
+            S.Plans.Clear(); S.Writ = null;
             if (S.End == "") { S.D++; S.Morning = true; }
             return true;
         }
@@ -235,7 +244,7 @@ namespace Oprich
             var probe = new Game(Book);
             foreach (var e in saved.History)
             {
-                if (e.Plans.Length != 2) return false;
+                if (e.Plans.Length != 2 || !probe.Accept(e.Writ)) return false;
                 foreach (var p in e.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
                 int index = probe.Reports().FindIndex(x => x.Key == e.Key);
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
@@ -244,7 +253,8 @@ namespace Oprich
             if (saved.End == "win") probe.Summon();
             if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
             foreach (var p in saved.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
-            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0)) return false;
+            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null)) return false;
+            if (!probe.Accept(saved.Writ)) return false;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;
             probe.S.Hand = (saved.Hand ?? new List<int>()).Where(agents.ContainsKey).Distinct().ToList();

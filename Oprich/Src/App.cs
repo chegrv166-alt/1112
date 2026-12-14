@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription("Зима 1569 года")]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
 
 namespace Oprich
 {
@@ -156,11 +156,17 @@ namespace Oprich
             try { Files.Save(S,savePath); }
             catch(Exception) {Tell("Не удалось записать сохранение. Проверь место на диске.");}
         }
-        void ClearCase(){caseId=-1;selected=-1;action=0;}
+        void ClearCase()
+        {
+            if(caseId>=0){mapX=returnX;mapY=returnY;LimitView();}
+            caseId=-1;selected=-1;action=0;
+        }
         void Show(string name){screen=name;page=0;warning=false;keyFocus="";help="";tipOn=false;over="";InvalidateVisual();}
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="survey"&&S.End!=""){Show("end");return;}
+            if(screen=="town"&&S.End!=""){Show("survey");return;}
             if(screen=="night")
             {
                 S.Morning=false;Save();
@@ -188,11 +194,12 @@ namespace Oprich
                 else if(game.Free(who))selected=who;
                 else if(!game.Free(selected))selected=game.Roster().Where(game.Free).DefaultIfEmpty(-1).First();
             }
-            caseId=i;Show("");Reveal(selected);
+            if(caseId<0){returnX=mapX;returnY=mapY;}
+            caseId=i;FocusOrder(i);Show("");Reveal(selected);
         }
         void Choose(int id)
         {
-            Show("");
+            traces=false;Show("");
             var p=game.Job(id);
             if(p!=null){ OpenCase(p.Case); return; }
             if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к утру.");return;}
@@ -206,7 +213,7 @@ namespace Oprich
         {
             if(sealStart<0)return;
             sealStart=-1;
-            if(game.Seal(report)){ClearCase();Save();Show(S.End==""?"night":"end");}
+            if(game.Seal(report)){ClearCase();traces=false;Home();Save();Show(S.End==""?"night":"end");}
         }
         void Fullscreen()
         {
@@ -235,6 +242,20 @@ namespace Oprich
             {
                 case "close":Dismiss();break;
                 case "case":OpenCase(n);break;
+                case "zoom":
+                    if(n==2)Home();else Magnify(n==0?1.24:1/1.24,new Point(W*.5,MidY));
+                    break;
+                case "traces":traces=!traces;if(traces){selected=-1;Home();}break;
+                case "survey":Show("survey");break;
+                case "locate":Locate(n);break;
+                case "town":activeTown=n;Show("town");break;
+                case "local":activeZone=n;Show("local");break;
+                case "writ":
+                    if(game.Accept(new Writ{Zone=activeZone,Choice=n})){
+                        Save();traces=false;Show("");Tell(game.LocalPick().Text+"   ·   До вечерней печати можно изменить.");
+                    }
+                    break;
+                case "unwrite":game.Accept(null);Save();Show("");break;
                 case "person":Choose(n);break;
                 case "order":action=n;break;
                 case "send":
@@ -256,7 +277,7 @@ namespace Oprich
                     if(!warning&&f.End!=""&&f.End!="rite"){warning=true;break;}
                     sealStart=Now;pressedSeal=false;timer.Start();break;
                 case "summon":if(game.Summon()){Save();Show("end");}break;
-                case "reset":game.Restart();ClearCase();first=0;Save();Show("");break;
+                case "reset":game.Restart();ClearCase();traces=false;Home();first=0;Save();Show("");break;
                 case "page":page=n;break;
                 case "scroll":Scroll(n);break;
                 case "sound":S.Muted=!S.Muted;Save();break;
@@ -291,6 +312,11 @@ namespace Oprich
         protected override void OnMouseMove(MouseEventArgs e)
         {
             var pt=Local(e.GetPosition(this));
+            if(canPan&&(panning||(pt-origin).Length>5)){
+                panning=true;tipOn=false;over=help="";Cursor=Cursors.ScrollAll;
+                mapX=panX-(pt.X-origin.X)/XUnit;mapY=panY-(pt.Y-origin.Y)/YUnit;
+                LimitView();InvalidateVisual();return;
+            }
             if(dragWho>=0&&(pt-origin).Length>7)drag=true;
             Hover(pt);
         }
@@ -298,18 +324,21 @@ namespace Oprich
         protected override void OnMouseDown(MouseButtonEventArgs e)
         {
             if(sealStart>=0)return;
-            if(e.ChangedButton==MouseButton.Right){if(drag)CancelDrag();else Dismiss();return;}
+            if(e.ChangedButton==MouseButton.Right){if(drag||canPan)CancelDrag();else Dismiss();return;}
             if(e.ChangedButton!=MouseButton.Left)return;
             Focus();keyFocus="";tipOn=false;help="";
             origin=Local(e.GetPosition(this));var zone=Find(origin);down=zone==null?"":zone.Id;
             if(down.StartsWith("person:")&&screen=="")dragWho=Int32.Parse(down.Split(':')[1]);
+            canPan=OverField(origin)&&caseId<0&&screen==""&&!down.StartsWith("zoom")&&down!="traces";
+            panX=mapX;panY=mapY;
             CaptureMouse();InvalidateVisual();
         }
         protected override void OnMouseUp(MouseButtonEventArgs e)
         {
             if(e.ChangedButton!=MouseButton.Left||!IsMouseCaptured)return;
             var p=Local(e.GetPosition(this));var hit=Find(p);string id=hit==null?"":hit.Id;
-            int who=dragWho;bool moving=drag;string source=down;CancelDrag();
+            int who=dragWho;bool moving=drag,wasPan=panning;string source=down;CancelDrag();
+            if(wasPan){Cursor=Cursors.Arrow;return;}
             if(moving)
             {
                 if(id.StartsWith("case:")&&game.Free(who)&&S.Plans.Count<2&&game.At(Int32.Parse(id.Split(':')[1]))==null)
@@ -321,12 +350,16 @@ namespace Oprich
             else if(id==source)Do(id);
             InvalidateVisual();
         }
-        public void CancelDrag(){dragWho=-1;drag=false;down="";if(IsMouseCaptured)ReleaseMouseCapture();InvalidateVisual();}
+        public void CancelDrag(){canPan=panning=false;dragWho=-1;drag=false;down="";if(IsMouseCaptured)ReleaseMouseCapture();InvalidateVisual();}
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
             int n=e.Delta>0?-1:1;
-            if(screen=="")Scroll(n);
-            if(screen=="company"||screen=="log"||screen=="night"){
+            if(screen==""&&!IsMouseCaptured){
+                var p=Local(e.GetPosition(this));
+                if(caseId<0&&OverField(p))Magnify(n<0?1.19:1/1.19,p);
+                else if(p.Y>=H-Tray)Scroll(n);
+            }
+            if(screen=="company"||screen=="log"||screen=="night"||screen=="town"){
                 string target="page:"+(page+n);if(zones.Any(x=>x.Id==target))Do(target);
             }
         }
@@ -335,8 +368,9 @@ namespace Oprich
             e.Handled=true;
             if(sealStart>=0)return;
             var k=e.Key==Key.System?e.SystemKey:e.Key;
-            if(k==Key.Escape){if(dragWho>=0)CancelDrag();else Dismiss();return;}
+            if(k==Key.Escape){if(dragWho>=0||canPan)CancelDrag();else if(traces&&screen==""){traces=false;InvalidateVisual();}else Dismiss();return;}
             if(k==Key.F11){Fullscreen();return;}
+            if(screen==""&&caseId<0&&k==Key.Home){Home();InvalidateVisual();return;}
             if(k==Key.F1&&screen==""){Do("rules");return;}
             if(k==Key.Enter||k==Key.Space){if(!e.IsRepeat)Do(keyFocus);return;}
             if(k==Key.Left||k==Key.Right)

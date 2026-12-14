@@ -60,6 +60,10 @@ namespace Oprich
             }
             Must(game.S.End=="rite"&&game.S.Values[4]==33&&game.Summon()&&!game.Summon(),"winning route");
             Must(Files.Load(new Game(c),save+".bak"),"backup");
+            string legacy=File.ReadAllText(save).Replace(",\"Writ\":null","");
+            Must(!legacy.Contains("\"Writ\""),"old save fixture");
+            using(var old=new MemoryStream(Encoding.UTF8.GetBytes(legacy)))
+                Must(new Game(c).Restore(Files.Read<State>(old)),"0.4 save compatibility");
             game.Restart();Must(game.Reason(new[]{1,1,1,100,33})=="cult","suspicion");
             Must(game.Reason(new[]{0,1,1,0,33})=="crown","dismissal");
             Must(game.Reason(new[]{1,0,1,0,33})=="church","church");
@@ -67,6 +71,59 @@ namespace Oprich
             Must(game.Reason(new[]{1,1,0,0,33})=="south","south");game.S.D=6;
             Must(game.Reason(new[]{1,1,1,0,32})=="late","time");
             Console.WriteLine("OK: travel, newcomers, saves, branching, victory and all defeats.");
+        }
+        static void Districts(Campaign c)
+        {
+            Must(c.Towns.Select(t=>t.Name).Distinct().Count()==c.Towns.Length,"unique settlements");
+            var survey=Files.Resource<Survey>("Survey.json");
+            var districts=survey.Oprich.Select(Board.Cut).ToArray();
+            foreach(var t in c.Towns){
+                if(t.Land==2)continue;
+                Must(districts.Any(p=>p.FillContains(new Point(t.X,t.Y)))==(t.Land==1),"Border and town mismatch: "+t.Name);
+            }
+            var game=new Game(c);
+            Must(!game.Accept(new Writ{Zone=2})&&!game.Accept(new Writ{Choice=-1}),"invalid district");
+            string save=Path.GetFullPath("obj/local-check.json");
+            for(int z=0;z<2;z++)for(int pick=0;pick<2;pick++){
+                game.Restart();
+                for(int d=0;d<5;d++){
+                    var r=Victory[d];
+                    Must(game.Send(r[0],r[1],r[2])&&game.Send(r[3],r[4],r[5]),"local dispatch");
+                    var before=game.Preview(r[6]);
+                    if(d==0){
+                        Must(game.Accept(new Writ{Zone=1-z,Choice=1})&&game.Accept(new Writ{Zone=z,Choice=pick}),"one local choice");
+                        var cost=game.Local(z).Choices[pick].Cost;
+                        Must(game.Preview(r[6]).Before.SequenceEqual(Game.Sum(before.Before,cost)),"local result counted once");
+                        Files.Save(game.S,save);var reload=new Game(c);
+                        Must(Files.Load(reload,save)&&reload.S.Writ.Choice==pick&&reload.S.Writ.Zone==z,"restore writ");game=reload;
+                    }
+                    var f=game.Preview(r[6]);
+                    Must(game.Seal(r[6])&&game.S.Values.SequenceEqual(f.Values)&&game.S.Writ==null,"local settlement");
+                    Must(game.Marks().Count()==(d+1)*3+1,"city records");
+                    Must(game.Marks().ElementAt(3).Caption==game.Local(z,0).Choices[pick].Mark,"correct trace");
+                    Files.Save(game.S,save);var resumed=new Game(c);
+                    Must(Files.Load(resumed,save),"restore district stay");game=resumed;
+                    game.S.Morning=false;
+                    if(d+1==(z==0?4:3)){
+                        var seed=c.Gazette.Duties[z][d+1];
+                        Must(game.Local(z).Story==seed.Echo[pick]&&game.Local(z).Choices[pick]==seed.Replies[pick],"earlier decision unlock");
+                    }
+                }
+            }
+            // Exercise the two day-seven returns without ending the story early.
+            foreach(int z in new[]{0,1})foreach(int pick in new[]{0,1}){
+                game.Restart();
+                for(int d=0;d<6;d++){
+                    if(d==1)Must(game.Accept(new Writ{Zone=z,Choice=pick}),"second day choice");
+                    var r=Victory[d];
+                    Must(game.Send(r[0],d==5?0:r[1],r[2])&&game.Send(r[3],d==5?1:r[4],r[5]),"late dispatch");
+                    Must(game.Seal(r[6])&&game.S.End=="","visit day seven "+game.S.End);
+                    game.S.Morning=false;
+                }
+                var seed=c.Gazette.Duties[z][6];
+                Must(game.Local(z).Choices[pick]==seed.Replies[pick],"last day unlock");
+            }
+            Console.WriteLine("OK: {0} settlements, district boundaries, choices, echoes, history and replay.",c.Towns.Length);
         }
         static void WriteIcon(BitmapSource icon)
         {
@@ -79,7 +136,7 @@ namespace Oprich
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Play(c);
+            var c=Campaign.Read();Reference(c);Play(c);Districts(c);
             var view=new Board(new Game(c),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             return 0;
@@ -110,6 +167,53 @@ namespace Oprich
         public void Demo(bool capture)
         {
             Snapshot(capture?"Map":null);
+            if(capture)Snapshot("Small",1366,768);
+            for(int d=0;d<game.Book.Days.Length;d++){
+                S.D=d;
+                foreach(var size in new[]{new[]{900,740},new[]{1366,768},new[]{1440,900},new[]{2500,1000}}){
+                    Snapshot(null,size[0],size[1]);
+                    for(int i=0;i<5;i++){
+                        var town=i<3?game.Town(i):game.Book.Towns[game.Local(i-3).Town];
+                        var pin=Pin(town);
+                        string id=i<3?"case:"+i:"local:"+(i-3);
+                        var target=Find(new Point(pin.X,pin.Y-24));
+                        Checks.Must(target!=null&&target.Id==id,"map pin "+id+" at "+size[0]+" day "+d);
+                    }
+                }
+            }
+            S.D=0;
+            Tap("survey");if(capture)Snapshot("Atlas");
+            foreach(var size in new[]{new[]{900,740},new[]{1440,900},new[]{1366,768},new[]{2500,1000}}){
+                Snapshot(null,size[0],size[1]);
+                for(int j=0;j<game.Book.Towns.Length;j++){
+                    var pin=zones.Last(z=>z.Id=="locate:"+j).Area;
+                    var pt=new Point(pin.X+pin.Width*.5,pin.Y+pin.Height*.5);
+                    Checks.Must(pt.X>0&&pt.Y>0&&pt.X<W&&pt.Y<H&&Find(pt).Id=="locate:"+j,"survey at "+size[0]+" "+game.Book.Towns[j].Name);
+                }
+            }
+            Tap("locate:29");Checks.Must(screen=="town"&&activeTown==29,"northern town");Tap("close");
+            Tap("zoom:2");Snapshot(null);
+            var fixedPoint=Pin(game.Book.Towns[1]);
+            Magnify(1.7,fixedPoint);
+            Checks.Must((Pin(game.Book.Towns[1])-fixedPoint).Length<.1,"zoom anchor");
+            if(capture)Snapshot("Zoom");
+            Tap("zoom:2");Tap("zoom:1");Tap("zoom:1");Tap("zoom:1");
+            mapX=665;mapY=728;LimitView();
+            if(capture)Snapshot("North");
+            Tap("zoom:2");
+            Tap("local:0");if(capture)Snapshot("Local");
+            Tap("writ:0");Tap("local:1");Tap("writ:1");
+            Checks.Must(S.Writ.Zone==1&&S.Writ.Choice==1&&S.Plans.Count==0,"replace local choice");
+            Tap("local:1");Tap("unwrite");Checks.Must(S.Writ==null,"cancel local choice");
+            Tap("local:0");Tap("writ:0");Tap("case:0");Tap("order:0");Tap("person:3");Tap("send");
+            Tap("case:1");Tap("order:2");Tap("person:1");Tap("send");
+            if(capture)Snapshot("LocalSummary");
+            Tap("court");Tap("say:2");Tap("stamp");CommitPending();Tap("close");
+            if(capture)Snapshot("After");
+            Tap("traces");if(capture)Snapshot("Traces");
+            Tap("town:1");if(capture)Snapshot("Record");
+            Tap("close");Tap("traces");Tap("log");if(capture)Snapshot("LocalLog");Tap("close");
+            game.Restart();Home();ClearCase();Show("");
             Tap("case:0");if(capture)Snapshot("Order");
             Tap("order:2");Tap("person:2");Tap("send");Tap("person:2");Tap("undo:0");
             Checks.Must(S.Plans.Count==0&&caseId==0&&action==2,"Recall");
@@ -131,6 +235,7 @@ namespace Oprich
                 if(S.End==""){
                     if(capture&&S.D==2)Snapshot("Arrival");
                     Tap("close");Tap("log");if(capture&&S.D==4)Snapshot("Journal");Tap("close");
+                    if(capture&&S.D==4){Snapshot("Later");Tap("traces");Snapshot("TownHistory");Tap("traces");}
                     if(S.D==4){
                         Tap("person:5");Tap("case:2");Checks.Must(selected==5,"Luka");
                         if(capture)Snapshot("Recruits",1280,800);Tap("close");
@@ -138,6 +243,7 @@ namespace Oprich
                 }
             }
             Tap("summon");if(capture)Snapshot("Final");
+            Tap("survey");Tap("locate:0");Tap("close");Tap("close");
             Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4,"Restart");
             Console.WriteLine("OK: native game controls, recall, court, six days, summoning, restart.");
         }

@@ -139,7 +139,7 @@ namespace Oprich
                 if(!symbols.ContainsKey(symbol.Key))symbols[symbol.Key]=new List<Symbol>();
                 symbols[symbol.Key].Add(symbol);
             }
-            foreach(string name in game.Book.Agents.Select(a=>a.Portrait).Concat(new[]{"map","art"}).Where(n=>!String.IsNullOrEmpty(n)).Distinct())
+            foreach(string name in game.Book.Agents.Select(a=>a.Portrait).Concat(new[]{"art"}).Where(n=>!String.IsNullOrEmpty(n)).Distinct())
             {
                 using(var stream=Files.Open(name+".jpg"))
                 {

@@ -31,7 +31,7 @@ namespace Oprich
         void CasePanel()
         {
             int i=caseId;var c=game.See(i);var town=game.Town(i);var job=game.At(i);
-            double w=646,h=447,x=town.X<51?W-w-21:21,y=Header+Math.Max(92,(H-Header-Tray-h)/2-8);
+            double w=646,h=447,x=PopupRight(i)?W-w-21:21,y=Header+Math.Max(92,(H-Header-Tray-h)/2-8);
             double dx=x+290,cw=w-310;
             zones.Insert(0,new Hit(new Rect(0,Header,W,H-Header-Tray),"close",""));
             zones.Add(new Hit(new Rect(x,y,w,h),"",""));
@@ -40,7 +40,7 @@ namespace Oprich
             Pic("scene"+c.Art,x+5,y+5,261,123);Wash(x+5,y+86,261,42,Dark,Dark,0,234);
             Box(x+5,y+126,261,227,0x15120f,150);
             Line(x+266,y+6,x+266,y+354,Edge,1,156);
-            Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+Domains[c.Art],x+45,y+141,204);
+            Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,204);
             T(c.Name,x+21,y+172,27,Light,226);
             Para(c.Text,x+21,y+215,226,17.5,Paper,127);
             IconButton("close","close",x+w-51,y+7,"Закрыть дело    ·    Esc");
@@ -97,7 +97,7 @@ namespace Oprich
         void Summary()
         {
             int count=S.Plans.Count;
-            double w=648,h=count==2?594:534,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
+            double w=648,h=count==2?649:589,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("День "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
             double yy=y+113;
@@ -123,6 +123,22 @@ namespace Oprich
                 Add(id,l,yy,r-l,50);Line(l,yy+49,r,yy+49,Edge);yy+=52;
             }
             T("Война   ·   "+game.Day.Front,l,yy+14,18,Muted);Values(game.War(),l+390,yy+14,r-l-390,true);
+            yy+=54;
+            Line(l,yy,r,yy,Edge);
+            if(S.Writ!=null){
+                int z=S.Writ.Zone;
+                T(game.Book.Towns[game.Local(z).Town].Name+"  ·  "+game.LocalPick().Text,l,yy+13,17,Gold,343);
+                Values(game.LocalChange(),l+350,yy+14,r-l-350,true,16);
+                Add("local:"+z,l,yy,r-l,50,"Изменить местное распоряжение");
+            }else{
+                T("Местные дела",l,yy+14,17,Muted);
+                for(int z=0;z<2;z++){
+                    string cmd="local:"+z;
+                    double a=l+178+z*205;
+                    T(game.Book.Towns[game.Local(z).Town].Name,a,yy+14,17,Hot(cmd)?Light:Gold,192,1);
+                    Add(cmd,a,yy,192,50,"Можно выбрать одно местное распоряжение.");
+                }
+            }
             if(count==2){
                 Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);
                 Values(game.Shift(),l+181,yy+76,r-l-181,true,19);
