@@ -20,19 +20,20 @@ namespace Oprich
     {
         const int Gold = 0xe3bd79, Fine = 0xb99c71, Light = 0xf6e6c6, Paper = 0xe1d0b1, Muted = 0xbfae92,
             Shadow = 0x100d0a, Dark = 0x1b1713, Edge = 0x6a5132, Good = 0xc3dba2, Bad = 0xf1ba85, Red = 0xfe886f;
-        static readonly string[] Stats = { "Доверие царя", "Церковь", "Войско", "Скрытность", "Обет" };
+        static readonly string[] Stats = { "Доверие царя", "Церковь", "Войско", "Скрытность", "Жертвы" };
         static readonly string[] Signs = { "crown", "church", "army", "eye", "blood" };
         static readonly string[] Warnings = {
             "Потеряешь доверие Ивана — попадёшь в опалу.", "Если церковь отступится от тебя, митрополит предаст тебя анафеме.",
             "Если войску не хватит сил, рубеж падёт.", "Чем лучше скрытность, тем меньше у царя оснований подозревать тебя.",
-            "Чем лучше состояние обета, тем ближе обряд. Успей до конца седьмого дня."
+            "Первое число показывает, сколько имён внесено в книгу. Второе — сколько нужно для обряда."
         };
         static readonly string[] Grades={"Плохо","Нормально","Хорошо","Замечательно"};
         static readonly int[] GradeColors={Bad,Paper,Good,Gold};
-        string Standing(int i,int value) { return Grades[game.Grade(i,value)]; }
-        int StandingColor(int i,int value) { return GradeColors[game.Grade(i,value)]; }
+        string Standing(int i,int value) { return i==4 ? value+" / "+game.Book.Goal : Grades[game.Grade(i,value)]; }
+        int StandingColor(int i,int value) { return i==4 ? (value>=game.Book.Goal?Gold:Light) : GradeColors[game.Grade(i,value)]; }
         static string Arrow(int i,int change)
         {
+            if(i==4 && change!=0)return change>0?"+"+change:change.ToString();
             int dir=Game.Direction(i,change);
             return dir>0?"↑":dir<0?"↓":"—";
         }

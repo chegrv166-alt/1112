@@ -75,9 +75,15 @@ namespace Oprich
         public Response Decree;
     }
     public class Ending { public string Key, Title, Text; public int Art; }
+    public class Chapter
+    {
+        public int Art;
+        public string Caption, Title, Text, Last;
+    }
     public class Campaign
     {
         public int Goal;
+        public Chapter[] Prologue;
         public int[] Opening;
         public Town[] Towns;
         public Agent[] Agents;
@@ -95,6 +101,10 @@ namespace Oprich
         public static Campaign Read()
         {
             var c=Files.Resource<Campaign>("Campaign.json");
+            if(c.Goal<1 || c.Prologue==null || c.Prologue.Length==0 ||
+               c.Prologue.Any(p=>p.Art<0 || p.Art>5 || String.IsNullOrWhiteSpace(p.Caption) ||
+                   String.IsNullOrWhiteSpace(p.Title) || String.IsNullOrWhiteSpace(p.Text) || String.IsNullOrWhiteSpace(p.Last)))
+                throw new InvalidDataException("Проверьте главы пролога и цель обряда.");
             foreach(var a in c.Agents){
                 if(String.IsNullOrWhiteSpace(a.Service)||String.IsNullOrWhiteSpace(a.Given)||String.IsNullOrWhiteSpace(a.Name)||String.IsNullOrWhiteSpace(a.To)||
                     a.Bonus==null||a.Bonus.Length!=5||a.Voice==null||a.Voice.Length!=3||a.Voice.Any(String.IsNullOrWhiteSpace))
@@ -137,6 +147,7 @@ namespace Oprich
     public class State
     {
         public int Version = 1, D;
+        public int Intro; // One-based page. Zero in existing saves and after the prologue.
         public int[] Values;
         public List<Plan> Plans = new List<Plan>();
         public List<Entry> History = new List<Entry>();
@@ -157,15 +168,15 @@ namespace Oprich
         public State S;
         readonly Dictionary<int, Agent> agents;
         public Day Day { get { return Book.Days[S.D]; } }
-        public Game(Campaign book)
+        public Game(Campaign book,bool withPrologue=false)
         {
             Book = book;
             agents = Book.Agents.ToDictionary(a => a.Id);
-            Restart();
+            Restart(withPrologue);
         }
-        public void Restart()
+        public void Restart(bool withPrologue=false)
         {
-            S = new State { Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
+            S = new State { Intro = withPrologue ? 1 : 0, Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
         }
         public Agent Agent(int id) { return agents[id]; }
         public static int[] Sum(params int[][] rows)
@@ -241,7 +252,7 @@ namespace Oprich
         internal bool Replay(Plan p) { return Dispatch(p.Case,p.Action,p.Person,true); }
         bool Dispatch(int i,int action,int id,bool replay)
         {
-            if (S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i >= Day.Tasks.Length || At(i) != null || !Free(id))
+            if (S.Intro!=0 || S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i >= Day.Tasks.Length || At(i) != null || !Free(id))
                 return false;
             var task=See(i);
             var order=replay?task.Recorded(action):task.Find(action);
@@ -252,11 +263,14 @@ namespace Oprich
         public Order Chosen(Plan p,int day=-1) { return See(p.Case,day).Recorded(p.Action); }
         public int[] Impact(Plan p,int day=-1) { return Sum(Chosen(p,day).Cost, Agent(p.Person).Bonus); }
 
+        public int PendingVictims { get { return S.Plans.Sum(p=>Impact(p)[4])+LocalChange()[4]; } }
+        public int VictimsLeft { get { return Math.Max(0,Book.Goal-S.Values[4]); } }
+
         // All displayed states run from danger to safety, including secrecy.
         public static int Direction(int stat,int change) { return Math.Sign(stat==3 ? -change : change); }
         public int Grade(int stat,int value)
         {
-            int score=stat==3 ? 100-value : stat==4 ? value*100/Book.Goal : value;
+            int score=stat==3 ? 100-value : value;
             return score<25 ? 0 : score<50 ? 1 : score<75 ? 2 : 3;
         }
         public int[] War() { return new [] { 0, 0, -Day.Drain, 0, 0 }; }
@@ -324,6 +338,9 @@ namespace Oprich
         public bool Restore(State saved)
         {
             if (saved == null || saved.Version != 1 || saved.D < 0 || saved.D >= Book.Days.Length) return false;
+            if(saved.Intro<0 || saved.Intro>Book.Prologue.Length) return false;
+            if(saved.Intro!=0 && (saved.D!=0 || saved.End!="" || saved.Morning ||
+               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null))return false;
             var probe = new Game(Book);
             foreach (var e in saved.History)
             {
@@ -338,6 +355,7 @@ namespace Oprich
             foreach (var p in saved.Plans) if (!probe.Replay(p)) return false;
             if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null)) return false;
             if (!probe.Accept(saved.Writ)) return false;
+            probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;
             probe.S.Hand = (saved.Hand ?? new List<int>()).Where(agents.ContainsKey).Distinct().ToList();

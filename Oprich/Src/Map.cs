@@ -27,9 +27,12 @@ namespace Oprich
             Box(0,0,width,height,Shadow);
             g.PushTransform(new MatrixTransform(scale,0,0,scale,left,top));
             g.PushClip(new RectangleGeometry(new Rect(0,0,W,H)));
-            Map();TopBar();Deck();
-            if(caseId>=0)CasePanel();
-            if(screen!="")
+            if(screen=="prologue") Prologue();
+            else{
+                Map();TopBar();Deck();
+                if(caseId>=0)CasePanel();
+            }
+            if(screen!=""&&screen!="prologue")
             {
                 zones.Clear();tips.Clear();Box(0,0,W,H,0x0c0907,183);
                 if(screen=="court") Court();

@@ -13,6 +13,32 @@ namespace Oprich
             T((page+1)+"  /  "+count,x+112,y+8,17,Muted,w-224,1);
             if(page+1<count)Button("page:"+(page+1),"Далее",x+w-104,y,104,39);
         }
+        void Prologue()
+        {
+            var chapters=game.Book.Prologue;
+            var part=chapters[page];
+            bool last=page==chapters.Length-1, replay=S.Intro==0;
+            double w=1020,h=782,x=(W-w)/2,y=(H-h)/2,l=x+58,span=w-116;
+            Haze(W/2,H/2,w*.82,h*.83,0x542713,140);
+            Panel(x,y,w,h);
+            Pic("scene"+part.Art,x+6,y+6,w-12,337,.46);
+            Wash(x+6,y+234,w-12,110,0x211c16,0x211c16,0,255);
+
+            Cap("Пролог   ·   "+part.Caption,l,y+352,span-128);
+            for(int i=0;i<chapters.Length;i++)
+                Diamond(l+span-8-(chapters.Length-i-1)*23,y+361,i==page?6:4,i==page?Gold:Edge);
+            T(part.Title,l,y+381,38,Light,span);
+            Line(l,y+441,l+span,y+441,Edge);
+            Para(part.Text,l,y+462,span,22,Paper,127);
+            Box(l,y+606,3,65,0xac3622);
+            Para(part.Last.Replace("{goal}",game.Book.Goal.ToString()),l+22,y+605,span-22,22,Light,67);
+
+            double by=y+695;
+            if(!last)Button("close",replay?"В меню":"Пропустить",l,by,151,53);
+            if(page>0)Button("back","Назад",l+span-439,by,154,53);
+            Button("next",last?(replay?"В меню":"Начать первый день"):"Далее",l+span-270,by,270,53,2,last&&!replay?"sun":"book");
+        }
+
         void Night()
         {
             var night=S.History.Last();var people=game.Newcomers();
@@ -27,7 +53,8 @@ namespace Oprich
             if(night.Delta[4]>0){
                 Box(l,y+310,span,70,0x52251c,143);Box(l,y+310,3,70,0xcc583a);
                 Icon("blood",l+15,y+330,25,Red);
-                Para("В чёрной книге прибавилось имён. "+game.Book.Whispers[S.D-1],l+54,y+320,span-68,17,Paper,52);
+                int n=night.Delta[4];
+                Para("В книгу внесли "+n+" "+Word(n,"имя","имени","имён")+". "+game.Book.Whispers[S.D-1],l+54,y+320,span-68,17,Paper,52);
             }
             Totals(l,y+395,span,S.Values);
             if(addition)
@@ -112,18 +139,22 @@ namespace Oprich
             Box(x+w-56,y+10,42,42,Dark,210);IconButton("close","close",x+w-56,y+10,"Закрыть");
             Cap("Чёрная книга",l,y+203);T("Обет Спящему",l,y+236,34);
             Para("«Царю расскажешь, за что они умерли. А мне запиши, как их звали. Когда наберётся тридцать три имени, позови меня. Я услышу и подо льдом».",l,y+293,span,21,Light,107);
-            T("Исполнение обета",l,y+405,20,Paper);
-            T(Standing(4,S.Values[4]),l+215,y+401,23,StandingColor(4,S.Values[4]),span-215,2);
-            bool offering=S.Plans.Any(p=>game.Impact(p)[4]>0)||game.LocalChange()[4]>0;
-            Para("Ищи приказы со знаком капли. До конца седьмого дня собери 33 жертвы и призови Спящего. "+
-                (offering?"Сегодня в книге появятся новые имена.":"На сегодня жертвы не выбраны."),l,y+464,span,18,Paper,75);
+            int left=game.VictimsLeft,pending=game.PendingVictims;
+            Icon("blood",l,y+405,25,Red);
+            T("Жертвы",l+35,y+402,21,Paper);
+            T(Standing(4,S.Values[4]),l+135,y+398,26,Light,126,1,true);
+            T(left==0?"Обет исполнен":"Ещё "+left+" "+Word(left,"имя","имени","имён"),l+270,y+403,20,Gold,span-270,2);
+            Line(l,y+446,l+span,y+446,Edge);
+            string forecast=pending==0?"Ищи знак капли в приказах и местных делах.":
+                "После вечерней печати — "+Standing(4,S.Values[4]+pending)+".";
+            Para(forecast+" Успей призвать Спящего до конца седьмого дня.",l,y+464,span,18,Paper,75);
             Button("close","Скрыть книгу",l,y+556,span,55,1,"book");
         }
         void Rules()
         {
             double w=814,h=742,x=(W-w)/2,y=(H-h)/2,l=x+36,span=w-72;
             Cover(x,y,w,h);Cap("Тайный приказ   ·   "+CalendarDate.Full,l,y+29);T("Две книги",l,y+62,33);
-            Para("Ты возглавляешь опричнину и ведёшь две книги. Одну каждый вечер читает Иван. В другую ты обещал за семь дней вписать имена 33 жертв для Спящего.",l,y+120,span,21,Light,75);
+            Para("Ты возглавляешь опричнину и ведёшь две книги. Одну каждый вечер читает Иван. В другую ты обещал за семь дней вписать "+game.Book.Goal+" имени для Спящего.",l,y+120,span,21,Light,75);
             Cap("Днём",l,y+212);
             Para("Открой дело по латунному знаку. На день у тебя две печати. Приказ с фамилией сам выберет нужного опричника. Подтверди отправку. Капля отмечает жертву Спящему. Одно прошение под флажком можно решить без печати.",l,y+244,span,18,Paper,104);
             Cap("Вечером",l,y+356);
@@ -136,7 +167,7 @@ namespace Oprich
         void Menu()
         {
             bool reset=screen=="restart";
-            double w=548,h=reset?307:614,x=(W-w)/2,y=(H-h)/2,l=x+34,span=w-68;
+            double w=548,h=reset?307:675,x=(W-w)/2,y=(H-h)/2,l=x+34,span=w-68;
             Cover(x,y,w,h);
             if(reset){
                 T("Начать заново?",l,y+39,31);
@@ -145,8 +176,8 @@ namespace Oprich
                 Button("reset","Начать заново",l+173,y+214,span-173,52,2);return;
             }
             Icon("logo",x+w/2-127,y+37,254);Cap(CalendarDate.Full,l,y+124,span,1);
-            var ids=new[]{"close","rules","sound","full","restart","quit"};
-            var titles=new[]{"К игре","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
+            var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
+            var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
             T("Автосохранение   ·   Версия 0.7",l,y+h-48,16,Muted,span,1,false,true);
         }

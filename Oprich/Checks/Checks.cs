@@ -95,7 +95,29 @@ namespace Oprich
                 Must(game.Grade(i,24)==0&&game.Grade(i,25)==1&&game.Grade(i,50)==2&&game.Grade(i,75)==3,"standing");
             }
             Must(game.Grade(3,100)==0&&game.Grade(3,0)==3&&Game.Direction(3,5)<0&&Game.Direction(3,-1)>0,"secrecy");
-            Must(game.Grade(4,0)==0&&game.Grade(4,c.Goal)==3&&game.Grade(4,c.Goal+1)==3,"oath");
+            var intro=new Game(c,true);
+            Must(intro.S.Intro==1 && !intro.Send(0,0,0) && !intro.Accept(new Writ()),"orders wait for the prologue");
+            intro.S.Intro=2;
+            string introPath=Path.GetFullPath("obj/check-intro.json");
+            Files.Save(intro.S,introPath);
+            Must(Files.Load(resumed,introPath)&&resumed.S.Intro==2,"resume prologue");
+            intro.S.Intro=c.Prologue.Length+1;
+            Must(!resumed.Restore(intro.S),"unknown prologue page");
+            game.Restart();
+            Must(resumed.Restore(game.S)&&resumed.S.Intro==0&&resumed.VictimsLeft==c.Goal,"resume on map");
+            Must(game.Send(0,2,0)&&game.PendingVictims==5&&game.VictimsLeft==c.Goal,"pending victims");
+            game.S.Intro=1;
+            Must(!resumed.Restore(game.S),"intro cannot cover a pending order");
+            game.S.Intro=0;
+            game.S.Plans.Clear();
+            Must(game.PendingVictims==0,"cancel pending victims");
+            game.S.D=2;
+            Must(game.Accept(new Writ{Zone=0,Choice=1})&&game.PendingVictims==1,"local victim");
+            Must(game.Send(0,2,0)&&game.PendingVictims==6,"combined victims");
+            Must(game.Accept(null)&&game.PendingVictims==5,"cancel local victim");
+            game.S.Values[4]=c.Goal+1;
+            Must(game.VictimsLeft==0,"no negative remainder");
+            Console.WriteLine("OK: prologue saves, pending and confirmed sacrifices.");
         }
         static void Play(Campaign c)
         {
@@ -193,7 +215,7 @@ namespace Oprich
         public static int Run(string[] args)
         {
             var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);
-            var view=new Board(new Game(c),null);WriteIcon(view.Mark(256));
+            var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             return 0;
         }
@@ -248,6 +270,15 @@ namespace Oprich
                 cast.Where(a=>!String.IsNullOrEmpty(a.Portrait)).GroupBy(a=>a.Portrait+":"+a.Frame).All(g=>g.Count()==1)&&
                 cast.All(a=>String.IsNullOrEmpty(a.Portrait)||images.ContainsKey("face"+a.Id)),"independent portrait prints");
             Checks.Must(cast.SelectMany(a=>a.Voice).Distinct().Count()==cast.Length*3,"unique voices");
+            Checks.Must(screen=="prologue"&&S.Intro==1,"first start");
+            if(capture)Snapshot("Prologue",1366,768);
+            Tap("next");Tap("back");
+            for(int j=0;j<game.Book.Prologue.Length;j++){
+                Checks.Must(S.Intro==j+1&&page==j,"prologue navigation");
+                Tap("next");
+            }
+            Checks.Must(screen==""&&S.Intro==0&&S.D==0&&S.Plans.Count==0,"prologue to map");
+            Checks.Must(Standing(4,0)=="0 / "+game.Book.Goal&&Arrow(4,5)=="+5"&&Arrow(2,5)=="↑","only sacrifices numeric");
             Snapshot(capture?"Map":null);
             CheckDeck();
             if(capture)Snapshot("Small",1366,768);
@@ -289,6 +320,9 @@ namespace Oprich
             Checks.Must(S.Writ.Zone==1&&S.Writ.Choice==1&&S.Plans.Count==0,"replace local choice");
             Tap("local:1");Tap("unwrite");Checks.Must(S.Writ==null,"cancel local choice");
             Tap("local:0");Tap("writ:0");Tap("case:0");Tap("order:0");Tap("person:3");Tap("send");
+            Tap("menu");Tap("prologue");Tap("next");Tap("close");
+            Checks.Must(screen=="menu"&&S.Intro==0&&S.Plans.Count==1&&S.Writ!=null,"replay leaves orders alone");
+            Tap("close");
             Tap("case:1");Tap("order:2");Tap("person:1");Tap("send");
             if(capture)Snapshot("LocalSummary");
             Tap("court");Tap("say:2");Tap("stamp");CommitPending();Tap("close");
@@ -317,7 +351,7 @@ namespace Oprich
             Checks.Must(S.Plans.Count==0&&caseId==0&&action==2,"Recall");
             Tap("close");Tap("company");Tap("inspect:0");if(capture)Snapshot("People");Tap("close");
             Tap("menu");Tap("rules");if(capture)Snapshot("Rules");Tap("close");Tap("close");
-            Tap("vow");Tap("close");
+            Tap("vow");if(capture)Snapshot("Vow");Tap("close");
             for(int i=0;i<Checks.Victory.Length;i++){
                 if(i==2){
                     Tap("case:0");Tap("order:4");
@@ -356,7 +390,8 @@ namespace Oprich
             Console.WriteLine("OK: six officers, 18 lines, portraits, personal records and assignment.");
             Tap("summon");if(capture)Snapshot("Final");
             Tap("survey");Tap("locate:0");Tap("close");Tap("close");
-            Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4,"Restart");
+            Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4&&screen=="prologue","Restart");
+            Tap("close");Checks.Must(screen==""&&S.Intro==0,"skip prologue");
             Console.WriteLine("OK: native game controls, recall, court, six days, summoning, restart.");
         }
     }

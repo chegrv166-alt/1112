@@ -66,7 +66,7 @@ namespace Oprich
         public bool Accept(Writ w)
         {
             if(w==null){S.Writ=null;return true;}
-            if(S.End!=""||S.Morning||w.Zone<0||w.Zone>1||w.Choice<0||w.Choice>1)return false;
+            if(S.Intro!=0||S.End!=""||S.Morning||w.Zone<0||w.Zone>1||w.Choice<0||w.Choice>1)return false;
             S.Writ=new Writ{Zone=w.Zone,Choice=w.Choice}; return true;
         }
         public Measure LocalPick(){return S.Writ==null?null:Local(S.Writ.Zone).Choices[S.Writ.Choice];}

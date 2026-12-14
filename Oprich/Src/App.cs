@@ -44,7 +44,7 @@ namespace Oprich
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
                     string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save.json");
-                    var game=new Game(Campaign.Read());
+                    var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(File.Exists(path) && !Files.Load(game,path))
                     {
@@ -143,7 +143,8 @@ namespace Oprich
             game=model;savePath=path;Focusable=true;FocusVisualStyle=null;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             LoadArt();
-            screen=S.End!=""?"end":S.Morning?"night":"";
+            screen=S.Intro>0?"prologue":S.End!=""?"end":S.Morning?"night":"";
+            if(S.Intro>0)page=S.Intro-1;
             timer.Interval=TimeSpan.FromMilliseconds(20);
             timer.Tick+=delegate{Tick();};
         }
@@ -172,9 +173,23 @@ namespace Oprich
             caseId=-1;selected=-1;action=0;
         }
         void Show(string name){screen=name;page=0;warning=false;keyFocus="";help="";tipOn=false;over="";InvalidateVisual();}
+        void TurnPrologue(int step)
+        {
+            if(screen!="prologue" || page+step<0)return;
+            if(page+step>=game.Book.Prologue.Length){Dismiss();return;}
+            page+=step;
+            if(S.Intro>0){S.Intro=page+1;Save();}
+            keyFocus=help=over="";tipOn=false;
+            InvalidateVisual();
+        }
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="prologue"){
+                if(S.Intro>0){S.Intro=0;Save();Show("");}
+                else Show("menu");
+                return;
+            }
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
             if(screen=="night")
@@ -258,6 +273,9 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "prologue":Show("prologue");break;
+                case "next":TurnPrologue(1);break;
+                case "back":TurnPrologue(-1);break;
                 case "case":OpenCase(n);break;
                 case "zoom":
                     if(n==2)Home();else Magnify(n==0?1.24:1/1.24,new Point(W*.5,MidY));
@@ -314,7 +332,7 @@ namespace Oprich
                     if(!warning&&f.End!=""&&f.End!="rite"){warning=true;break;}
                     sealStart=Now;pressedSeal=false;timer.Start();break;
                 case "summon":if(game.Summon()){Save();Show("end");}break;
-                case "reset":game.Restart();ClearCase();traces=false;Home();first=0;Save();Show("");break;
+                case "reset":game.Restart(true);ClearCase();traces=false;Home();first=0;Save();Show("prologue");break;
                 case "page":page=n;if(screen=="company")inspected=game.Roster()[page*RollSize];break;
                 case "scroll":Scroll(n);break;
                 case "sound":S.Muted=!S.Muted;Save();break;
@@ -415,7 +433,14 @@ namespace Oprich
             if(k==Key.F11){Fullscreen();return;}
             if(screen==""&&caseId<0&&k==Key.Home){Home();InvalidateVisual();return;}
             if(k==Key.F1&&screen==""){Do("rules");return;}
-            if(k==Key.Enter||k==Key.Space){if(!e.IsRepeat)Do(keyFocus);return;}
+            if(screen=="prologue"&&(k==Key.Left||k==Key.Right)){
+                if(!e.IsRepeat)TurnPrologue(k==Key.Right?1:-1);
+                return;
+            }
+            if(k==Key.Enter||k==Key.Space){
+                if(!e.IsRepeat)Do(screen=="prologue"&&keyFocus==""?"next":keyFocus);
+                return;
+            }
             if(k==Key.Left||k==Key.Right)
             {
                 int step=k==Key.Right?1:-1;
