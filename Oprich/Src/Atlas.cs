@@ -73,9 +73,10 @@ namespace Oprich
             var reserved=new List<Rect>{
                 new Rect(0,Header,219,92),new Rect(0,Header+92,76,132),
                 new Rect(0,bottom-142,151,142),new Rect(W-281,bottom-140,281,140),
-                new Rect(W-343,Header,343,76)
+                new Rect(W-502,Header,502,76)
             };
             var points=towns.Select(Pin).ToArray();
+            var influence=game.LandAt(S.D);
             int[] cases=game.Day.Tasks.Select(t=>t.Town).ToArray();
             int[] local={game.Local(0).Town,game.Local(1).Town};
             if(!traces){
@@ -87,6 +88,8 @@ namespace Oprich
                 points[j].X>18&&points[j].X<W-18).ToArray();
             foreach(int j in shown){
                 var p=points[j];
+                int level=influence[game.RegionOf(j)];
+                if(Math.Abs(level)>=Game.LandHold)Disc(p.X,p.Y-5,17,-1,LandColor(level),2);
                 if(past.ContainsKey(j))TraceArt(p.X,p.Y,past[j].Kind);
                 bool big=important.Contains(j)||j<16||j==20;
                 if(big||zoom>=.87||past.ContainsKey(j)){
@@ -106,6 +109,7 @@ namespace Oprich
                 bool showText=task||details||hot||zoom>=1.28||zoom>=.82&&(j<16||j==20||j==22||j==27||j==29||j==31)||j==0||town.Y<685||town.X>935;
                 string tip=town.Name+" · "+game.LandName(j);
                 string msg="";
+                string district=game.RegionName(game.RegionOf(j))+" · "+LandStanding(influence[game.RegionOf(j)]);
                 if(ci>=0){
                     var job=game.At(ci);
                     tip=town.Name+" · "+game.PlaceName(j,S.D)+"\n"+game.See(ci).Name;
@@ -117,6 +121,7 @@ namespace Oprich
                     msg=S.Writ!=null&&S.Writ.Zone==z?game.LocalPick().Mark:game.Local(z).Title;
                 }else if(details)msg=history.Caption;
                 if(history!=null)tip+="\nДень "+history.Day+" · "+history.Caption;
+                if(game.LandActive(S.D))tip+="\n"+district;
                 int style=ci>=0?0:z>=0?z+1:history!=null?3+history.Kind:0;
                 if(chosen)msg="";
                 double size=task?20:details?18:hot||j==0?17:15;
@@ -193,6 +198,7 @@ namespace Oprich
                 Add(id,24,y,38,38,helpText[j]);
             }
             double x=W-189;
+            Button("lands","Борьба за земли",x-308,yy,157,43,S.Posting!=null?1:0);
             Box(x-143,yy,135,43,Hot("survey")?0x513922:0x221b13,246,2);
             Frame(x-140,yy+3,129,37,Edge);
             Icon("pin",x-129,yy+10,23,Gold);

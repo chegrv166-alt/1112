@@ -289,6 +289,21 @@ namespace Oprich
                     break;
                 case "traces":traces=!traces;if(traces){selected=-1;Home();}break;
                 case "survey":Show("survey");break;
+                case "lands":
+                    if(screen=="" && caseId<0){landZone=game.LandPressure(S.D);Show("lands");}
+                    break;
+                case "landzone":
+                    if(screen=="lands"&&n>=0&&n<game.RegionCount)landZone=n;
+                    break;
+                case "landpost":
+                    if(screen=="lands"&&game.Post(new LandPosting{Region=landZone,Person=n})){
+                        if(selected==n)selected=-1;
+                        Save();
+                    }
+                    break;
+                case "landcancel":
+                    if(screen=="lands"&&game.Post(null))Save();
+                    break;
                 case "locate":Locate(n);break;
                 case "town":activeTown=n;Show("town");break;
                 case "local":activeZone=n;Show("local");break;
@@ -336,7 +351,7 @@ namespace Oprich
                 case "say":report=n;warning=false;break;
                 case "stamp":
                     var f=game.Preview(report);
-                    if(!warning&&f.End!=""&&f.End!="rite"){warning=true;break;}
+                    if(!warning&&Game.IsDefeat(f.End)){warning=true;break;}
                     sealStart=Now;pressedSeal=false;timer.Start();break;
                 case "summon":if(game.Summon()){Save();Show("end");}break;
                 case "reset":game.Restart(true);ClearCase();traces=false;Home();first=0;Save();Show("prologue");break;
@@ -397,7 +412,7 @@ namespace Oprich
             Focus();keyFocus="";tipOn=false;help="";
             origin=Local(e.GetPosition(this));var zone=Find(origin);down=zone==null?"":zone.Id;
             if(down.StartsWith("person:")&&screen=="")dragWho=Int32.Parse(down.Split(':')[1]);
-            canPan=OverField(origin)&&caseId<0&&screen==""&&!down.StartsWith("zoom")&&down!="traces";
+            canPan=OverField(origin)&&caseId<0&&screen==""&&!down.StartsWith("zoom")&&down!="traces"&&down!="lands";
             panX=mapX;panY=mapY;
             CaptureMouse();InvalidateVisual();
         }

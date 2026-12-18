@@ -94,7 +94,7 @@ namespace Oprich
                 string owner=o.Agent.HasValue?game.Agent(who).Name:"";
                 string helpText=Actions[o.Kind]+"   ·   "+o.Name;
                 if(busy){
-                    string why=game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    string why=game.OnLandDuty(who)?"назначен поручителем":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
                     Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
                     continue;
@@ -103,9 +103,11 @@ namespace Oprich
                     T("Только "+owner,dx+40,mid+2,15,Gold,141);
                     helpText+=". Нажми, чтобы выбрать исполнителя. Печать останется у тебя.";
                 }
-                var change=who<0?o.Cost:Game.Sum(o.Cost,game.Agent(who).Bonus);
+                var change=game.OrderImpact(i,o,who);
                 Values(change,o.Agent.HasValue?dx+185:dx+40,mid+2,o.Agent.HasValue?cw-194:cw-49,o.Agent.HasValue,15);
                 Diamond(dx+cw-12,mid-10,6,col);Diamond(dx+cw-12,mid-10,pick?2:5,Dark);
+                int cover=game.LandCover(i,o);
+                if(cover!=0)helpText+=cover<0?" В этом округе у тебя есть прикрытие.":" В этом округе управа настороже.";
                 Add(cmd,dx-5,yy,cw+6,rh,helpText);
             }
             T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
@@ -243,8 +245,9 @@ namespace Oprich
                     yy+=ph;
                 }
             }
-            bool lost=f.End!=""&&f.End!="rite";
+            bool lost=Game.IsDefeat(f.End);
             string caption=lost?"Поражение   ·   "+game.Book.Endings.First(o=>o.Key==f.End).Title:
+                f.End==Game.LandEnding?"Четыре земли готовы поручиться. Книга может остаться закрытой.":
                 f.End=="rite"?"Обряд готов. Осталось скрепить доклад.":"Стрелки показывают влияние ответа, даже если оценка осталась прежней.";
             T(caption,l,y+639,16,lost?Red:Muted,span,0,false,true);
             if(sealStart<0){

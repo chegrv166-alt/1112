@@ -241,6 +241,52 @@ namespace Oprich
             Must(!new Game(c).Restore(invalid.S),"no visitor choice without eligible order");
             Console.WriteLine("OK: six Horseshoe paths, day three, night saves, no extra seal or balancing change.");
         }
+        static void Lands(Campaign c)
+        {
+            var g=new Game(c);
+            var replay=new Game(c);
+            Must(g.LandAt(0).All(x=>x==0)&&!g.LandActive(0),"new maps are neutral");
+            Must(!g.Post(new LandPosting{Person=3,Region=5}),"reject invalid district");
+            Must(g.Post(new LandPosting{Person=3,Region=3})&&!g.Free(3)&&
+                !g.Send(0,3,3),"post reserves the officer");
+            Must(g.Post(null)&&g.Free(3),"recall frees the officer");
+            Must(g.Send(0,0,0)&&g.Send(2,0,1)&&!g.Post(new LandPosting{Person=1,Region=3}),"cannot reuse a messenger");
+            Must(g.Post(new LandPosting{Person=3,Region=3}),"east posted");
+            var east=g.LandTonight();
+            Must(east.SequenceEqual(new[]{1,-1,0,2,1})&&g.LandAt(0).All(x=>x==0),"preview only");
+            var brief=g.Local(0);
+            var writ=new Writ{Zone=0,Choice=0};
+            Must(g.Accept(writ)&&g.LandTonight()[g.RegionOf(brief.Town)]==east[g.RegionOf(brief.Town)]+1,"local writ enters the forecast");
+            Must(g.Accept(null)&&replay.Restore(g.S)&&replay.S.Posting.Region==3&&
+                replay.LandTonight().SequenceEqual(east),"unsealed posting restores");
+            Must(g.Seal(0)&&g.S.Posting==null&&g.LandAt(1).SequenceEqual(east),"night commits the preview");
+            g.S.Morning=false;
+            Must(g.LandCover(0,g.See(0).Find(2))==-5&&g.LandCover(0,g.See(0).Find(0))==0,"support covers a rite only");
+            Must(replay.Restore(g.S)&&replay.LandAt(1).SequenceEqual(east),"sealed control restores");
+
+            var path=new[]{
+                new[]{1,1,1,0,0,0,1,2,0},new[]{1,1,2,0,0,3,2,0,0},
+                new[]{1,1,3,2,0,0,0,1,0},new[]{0,1,2,1,0,0,1,1,0},
+                new[]{1,4,5,2,1,4,2,1,0},new[]{2,0,2,1,0,4,1,0,0},
+                new[]{1,0,2,2,0,1,3,0,0}
+            };
+            g.Restart();
+            for(int d=0;d<path.Length;d++){
+                var a=path[d];
+                Must(g.Send(a[0],a[1],a[2])&&g.Send(a[3],a[4],a[5]),"campaign land dispatch day "+d);
+                Must(g.Post(new LandPosting{Region=a[6],Person=a[7]}),"campaign district day "+d);
+                if(d==0)Must(g.LandTonight()[1]==1,"defended district cancels competing writ");
+                Must(g.Seal(a[8]),"campaign evening day "+d);
+                g.S.Morning=false;
+                Must(replay.Restore(g.S)&&g.LandAt(d+1).SequenceEqual(replay.LandAt(d+1)),"land records replay day "+d);
+            }
+            Must(g.S.End==Game.LandEnding&&g.S.Values[4]==0&&g.LandAt(7).Count(x=>x>=Game.LandHold)==Game.LandGoal,
+                "new ending is reachable without adding names");
+            Must(!Game.IsDefeat(g.S.End)&&Game.IsDefeat("late"),"ending is not a defeat");
+            Must(g.Reason(new[]{0,50,50,0,0})=="crown","political defeat takes precedence");
+            Must(g.Reason(new[]{50,50,50,0,33})=="rite","original rite takes precedence");
+            Console.WriteLine("OK: five districts, assign and recall, forecasts, local influence, ritual cover, replay and new ending.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -252,9 +298,10 @@ namespace Oprich
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
             new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
             return 0;
         }
@@ -301,6 +348,16 @@ namespace Oprich
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void DemoLands(bool capture)
+        {
+            Tap("lands");Tap("landzone:3");Tap("landpost:3");
+            Checks.Must(screen=="lands"&&game.OnLandDuty(3)&&!game.Free(3)&&S.Plans.Count==0,"board sends a spare officer");
+            if(capture)Snapshot("Lands",1366,768);
+            Tap("landcancel");
+            Checks.Must(game.Free(3),"board can recall");
+            Tap("close");
+            Checks.Must(screen=="","back to campaign map");
         }
         public void DemoHorseshoe(bool capture)
         {

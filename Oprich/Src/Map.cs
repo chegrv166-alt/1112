@@ -47,6 +47,7 @@ namespace Oprich
                 else if(screen=="local") HearingPanel();
                 else if(screen=="town") TownPanel();
                 else if(screen=="survey") SurveyPanel();
+                else if(screen=="lands") LandPanel();
                 else Menu();
             }
             if(notice!=""&&sealStart<0)
@@ -161,7 +162,7 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
+                string note=game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;

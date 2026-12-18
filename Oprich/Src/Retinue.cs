@@ -43,7 +43,7 @@ namespace Oprich
         void Card(int id,double x,double y,double w,double h,bool ghost)
         {
             var a=game.Agent(id);var p=game.Job(id);
-            string away=game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
+            string away=game.OnLandDuty(id)?"Поручитель":game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
             bool hot=!ghost&&Hot("person:"+id);
             if(ghost){
                 g.PushTransform(new MatrixTransform(w/140,0,0,h/188,x,y));
@@ -130,7 +130,7 @@ namespace Oprich
             T("Опричники",right,y+55,33,Light);
             double ry=y+112,row=Math.Min(103,445.0/men.Length);
             foreach(int id in men){
-                var man=game.Agent(id);var job=game.Job(id);string away=game.Away(id),cmd="inspect:"+id;
+                var man=game.Agent(id);var job=game.Job(id);string away=game.OnLandDuty(id)?"Поручитель":game.Away(id),cmd="inspect:"+id;
                 bool pick=inspected==id;
                 Line(right,ry,r,ry,Edge);
                 if(pick||Hot(cmd))Box(right,ry,span,row,pick?0x4c3823:0x392c1f);

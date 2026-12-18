@@ -57,6 +57,10 @@ namespace Oprich
                 Para("В книгу внесли "+n+" "+Word(n,"имя","имени","имён")+". "+game.Book.Whispers[S.D-1],l+54,y+320,span-68,17,Paper,52);
             }
             Totals(l,y+395,span,S.Values);
+            if(game.LandActive(S.D)){
+                int count=game.LandAt(S.D).Count(v=>v>=Game.LandHold);
+                T("Поручители  ·  Округов в опоре: "+count+" из "+Game.LandGoal,l,y+458,17,Gold,span);
+            }
             if(addition)
             {
                 var a=game.Agent(people[page]);
@@ -95,13 +99,13 @@ namespace Oprich
         }
         void End()
         {
-            bool rite=S.End=="rite",win=S.End=="win";
+            bool rite=S.End=="rite",win=S.End=="win"||S.End==Game.LandEnding;
             Ending story=game.Book.Endings.FirstOrDefault(e=>e.Key==S.End);
             double w=710,h=652,x=(W-w)/2,y=(H-h)/2,l=x+35,span=w-70;
             Cover(x,y,w,h,false);
             Pic("scene"+(rite?5:story.Art),x+5,y+5,w-10,243);
             Wash(x+5,y+153,w-10,96,Dark,Dark,0,255);
-            Cap(rite?"Чёрная книга заполнена":(win?"Обет исполнен":"Поражение")+"   ·   день "+(S.D+1),l,y+253);
+            Cap(rite?"Чёрная книга заполнена":(win?(S.End==Game.LandEnding?"Книга закрыта":"Обет исполнен"):"Поражение")+"   ·   день "+(S.D+1),l,y+253);
             T(rite?"Тридцать третье имя":story.Title,l,y+287,36,Light,span);
             string body=rite?"Иван скрепил доклад печатью. Чёрная книга полна. Ты закрываешь её и слышишь, как подо льдом разом стихли все голоса. Теперь твоя очередь говорить.":story.Text;
             Para(body,l,y+350,span,20,Paper,97);
@@ -197,7 +201,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   Версия 0.7",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.7 / Земли",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

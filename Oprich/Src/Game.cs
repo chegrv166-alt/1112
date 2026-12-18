@@ -166,6 +166,7 @@ namespace Oprich
     public class Entry
     {
         public Plan[] Plans;
+        public LandPosting Posting;
         public Writ Writ;
         public string Key, Title, Text;
         public int[] Delta, Values;
@@ -181,6 +182,7 @@ namespace Oprich
         public List<int> Hand = new List<int>();
         public string End = "";
         public bool Muted, Morning;
+        public LandPosting Posting;
         public Writ Writ;
     }
     public class Forecast
@@ -305,7 +307,7 @@ namespace Oprich
                 if (p.Person == id && Town(p.Case, S.D - 1).Far) return "Из " + Town(p.Case, S.D - 1).From;
             return null;
         }
-        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null; }
+        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null && !OnLandDuty(id); }
         public bool Send(int i, int action, int id) { return Dispatch(i,action,id,false); }
         internal bool Replay(Plan p) { return Dispatch(p.Case,p.Action,p.Person,true); }
         bool Dispatch(int i,int action,int id,bool replay)
@@ -319,7 +321,12 @@ namespace Oprich
             return true;
         }
         public Order Chosen(Plan p,int day=-1) { return See(p.Case,day).Recorded(p.Action); }
-        public int[] Impact(Plan p,int day=-1) { return Sum(Chosen(p,day).Cost, Agent(p.Person).Bonus); }
+        public int[] OrderImpact(int index,Order order,int person,int day=-1)
+        {
+            var cover=new[]{0,0,0,LandCover(index,order,day),0};
+            return person<0?Sum(order.Cost,cover):Sum(order.Cost,Agent(person).Bonus,cover);
+        }
+        public int[] Impact(Plan p,int day=-1) { return OrderImpact(p.Case,Chosen(p,day),p.Person,day); }
 
         public int PendingVictims { get { return S.Plans.Sum(p=>Impact(p)[4])+LocalChange()[4]; } }
         public int VictimsLeft { get { return Math.Max(0,Book.Goal-S.Values[4]); } }
@@ -363,7 +370,8 @@ namespace Oprich
             if (v[1] <= 0) return "church";
             if (v[2] <= 0) return Day.Front == "Крым" ? "south" : "west";
             if (v[4] >= Book.Goal) return "rite";
-            return S.D == Book.Days.Length - 1 ? "late" : "";
+            if(S.D != Book.Days.Length-1)return "";
+            return (LandActive(S.D) || S.Posting!=null) && LandTonight().Count(x=>x>=LandHold)>=LandGoal ? LandEnding : "late";
         }
         public Forecast Preview(int index)
         {
@@ -378,11 +386,11 @@ namespace Oprich
         {
             if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
             var f = Preview(index);
-            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Key = f.Report.Key, Title = f.Report.Title,
+            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Posting = S.Posting, Key = f.Report.Key, Title = f.Report.Title,
                 Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
             S.Values = f.Values;
             S.End = f.End;
-            S.Plans.Clear(); S.Writ = null;
+            S.Plans.Clear(); S.Writ = null; S.Posting = null;
             if (S.End == "") { S.D++; S.Morning = true; }
             return true;
         }
@@ -398,12 +406,13 @@ namespace Oprich
             if (saved == null || saved.Version != 1 || saved.D < 0 || saved.D >= Book.Days.Length) return false;
             if(saved.Intro<0 || saved.Intro>Book.Prologue.Length) return false;
             if(saved.Intro!=0 && (saved.D!=0 || saved.End!="" || saved.Morning ||
-               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null))return false;
+               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null || saved.Posting!=null))return false;
             var probe = new Game(Book);
             foreach (var e in saved.History)
             {
                 if (e.Plans.Length != 2 || !probe.Accept(e.Writ)) return false;
                 foreach (var p in e.Plans) if (!probe.Replay(p)) return false;
+                if(e.Posting!=null && !probe.Post(e.Posting))return false;
                 int index = probe.Reports().FindIndex(x => x.Key == e.Key);
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
                 probe.S.Morning = false;
@@ -415,8 +424,8 @@ namespace Oprich
             if (saved.End == "win") probe.Summon();
             if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
             foreach (var p in saved.Plans) if (!probe.Replay(p)) return false;
-            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null)) return false;
-            if (!probe.Accept(saved.Writ)) return false;
+            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null || saved.Posting != null)) return false;
+            if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting))) return false;
             probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;
