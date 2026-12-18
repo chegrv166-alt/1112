@@ -77,10 +77,12 @@ namespace Oprich
                 return;
             }
             Cap("Выбери приказ",dx,y+18);
-            double step=Math.Min(102,264.0/c.Orders.Length);
-            for(int j=0;j<c.Orders.Length;j++)
+            var special=game.Free(selected)?game.ServiceOrder(i,selected):null;
+            var orders=special==null?c.Orders:c.Orders.Concat(new[]{special}).ToArray();
+            double step=Math.Min(102,264.0/orders.Length);
+            for(int j=0;j<orders.Length;j++)
             {
-                var o=c.Orders[j];
+                var o=orders[j];
                 int who=o.Agent??selected;
                 bool busy=o.Agent.HasValue&&!game.Free(who),pick=o.Id==action,rite=o.Kind==2;
                 string cmd="order:"+o.Id;
@@ -90,11 +92,11 @@ namespace Oprich
                 if(pick)Box(dx-5,yy,4,rh,col);
                 Line(dx-4,yy+rh-1,dx+cw,yy+rh-1,rite?0x754533:Edge,1,173);
                 Icon(Kinds[o.Kind],dx+6,mid-12,24,col);
-                T(o.Name,dx+40,mid-22,18,busy?Muted:Light,cw-65);
+                T(o.Name,dx+40,mid-19,orders.Length>5?16:18,busy?Muted:Light,cw-65);
                 string owner=o.Agent.HasValue?game.Agent(who).Name:"";
-                string helpText=Actions[o.Kind]+"   ·   "+o.Name;
+                string helpText=Actions[o.Kind]+"   ·   "+o.Name+(o==special?" · Приказ за 8 дел.":"");
                 if(busy){
-                    string why=game.OnLandDuty(who)?"назначен поручителем":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    string why=game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
                     Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
                     continue;
@@ -112,7 +114,7 @@ namespace Oprich
             }
             T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
             double bx=x+w-278,by=y+431;
-            var chosen=c.Find(action);
+            var chosen=game.FindOrder(i,action)??c.Orders.First(o=>!o.Agent.HasValue);
             Para(town.Name+"  →  "+Lower(chosen.Name),x+21,by+9,bx-x-38,19,Paper,52);
             if(selected<0){T("Выбери опричника",x+22,y+374,20,Gold,w-44,1);return;}
             var a=game.Agent(selected);bool risk=chosen.Kind==2;int fg=risk?Light:Dark;
@@ -120,7 +122,7 @@ namespace Oprich
             Add("look:"+selected,x+20,y+363,51,51,"Послужной список");
             T(a.FullName,x+85,y+363,19,Gold,298);
             T("Вклад",x+w-203,y+365,14,Muted,65,2,false,true);
-            Values(a.Bonus,x+w-235,y+365,211,true,16);
+            Values(game.OfficerBonus(a.Id),x+w-235,y+365,211,true,16);
             T(a.Line(chosen.Kind,chosen.Voice),x+85,y+390,16.5,Light,w-105);
             Line(x+20,y+422,x+w-20,y+422,Edge);
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);

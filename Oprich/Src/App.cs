@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
 
 namespace Oprich
 {
@@ -50,14 +50,19 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-service.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
-                    if(File.Exists(path) && !Files.Load(game,path))
+                    if(!File.Exists(path)){
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns.json");
+                        if(File.Exists(previous)&&!Files.Load(game,previous)){
+                            recovered=Files.Load(game,previous+".bak");broken=!recovered;
+                        }
+                    }else if(!Files.Load(game,path))
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-service.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
@@ -200,6 +205,7 @@ namespace Oprich
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
             if(screen=="horseshoe"){Show("night");return;}
+            if(screen=="training"){Show("company");page=game.Roster().IndexOf(inspected)/RollSize;return;}
             if(screen=="night")
             {
                 if(game.PendingHorseshoe){Show("horseshoe");return;}
@@ -236,14 +242,14 @@ namespace Oprich
             traces=false;Show("");
             var p=game.Job(id);
             if(p!=null){ OpenCase(p.Case); return; }
-            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к следующему ходу.");return;}
+            if(!game.Free(id)){Tell(game.OnLeave(id)?"Опричник отпущен со двора.":game.OnLandDuty(id)?"Опричник назначен поручителем.":"Опричник в отъезде.");return;}
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
             selected=(caseId<0&&selected==id)?-1:id;
             if(caseId>=0){
-                var task=game.See(caseId);
-                if(!task.Find(action).Allows(id)){
-                    action=task.Orders.First(o=>!o.Agent.HasValue).Id;
+                var chosen=game.FindOrder(caseId,action);
+                if(chosen==null||!chosen.Allows(id)){
+                    action=game.See(caseId).Orders.First(o=>!o.Agent.HasValue).Id;
                     Tell("Личный приказ снят. Выбери поручение для нового посланника.");
                 }
             }
@@ -323,7 +329,7 @@ namespace Oprich
                 case "person":Choose(n);break;
                 case "order":
                     if(caseId<0 || game.At(caseId)!=null || S.Plans.Count==2)break;
-                    var order=game.See(caseId).Find(n);
+                    var order=game.FindOrder(caseId,n);
                     if(order==null)break;
                     if(order.Agent.HasValue){
                         if(!game.Free(order.Agent.Value))break;
@@ -341,15 +347,27 @@ namespace Oprich
                     var p=game.At(n);
                     if(p!=null){
                         S.Plans.Remove(p);OpenCase(n,p.Person);
-                        if(game.See(n).Find(p.Action)!=null)action=p.Action;
+                        if(game.FindOrder(n,p.Action)!=null)action=p.Action;
                         Save();
                     }
                     break;
                 case "summary":case "menu":case "vow":case "restart":Show(parts[0]);break;
                 case "company":OpenRoll();break;
                 case "look":OpenRoll(n);break;
-                case "service":ledger=!ledger;break;
-                case "inspect":inspected=n;break;
+                case "service":ledger=!ledger;servicePage=0;break;
+                case "training":if(screen=="company")Show("training");break;
+                case "grant":
+                    if(screen=="training"&&game.SetLeave(new Leave{Person=inspected,Track=n})){
+                        if(selected==inspected){
+                            selected=game.Roster().Where(game.Free).DefaultIfEmpty(-1).First();
+                            if(caseId>=0&&game.At(caseId)==null)action=game.See(caseId).Orders.First(o=>!o.Agent.HasValue).Id;
+                        }
+                        Save();
+                    }
+                    break;
+                case "grantcancel":if(screen=="training"&&game.SetLeave(null))Save();break;
+                case "servicepage":if(screen=="company"&&ledger)servicePage=n;break;
+                case "inspect":if(game.Roster().Contains(n)){inspected=n;servicePage=0;}break;
                 case "appoint":
                     if(caseId<0&&selected==inspected)selected=-1;
                     Choose(inspected);break;
