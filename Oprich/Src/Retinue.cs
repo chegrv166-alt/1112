@@ -8,13 +8,14 @@ namespace Oprich
     sealed partial class Board
     {
         const int Vellum=0xf5e4ce, Soot=0x291e16, RollSize=6;
-        int inspected=-1;
+        int inspected=-1,servicePage;
         bool ledger;
 
         string Benefit(Agent a)
         {
-            return String.Join("    ·    ",Enumerable.Range(0,5).Where(i=>a.Bonus[i]!=0)
-                .Select(i=>Stats[i]+" "+Arrow(i,a.Bonus[i])));
+            var bonus=game.OfficerBonus(a.Id);
+            return String.Join("    ·    ",Enumerable.Range(0,5).Where(i=>bonus[i]!=0)
+                .Select(i=>Stats[i]+" "+Arrow(i,bonus[i])));
         }
         void Portrait(int id,double x,double y,double side)
         {
@@ -43,7 +44,7 @@ namespace Oprich
         void Card(int id,double x,double y,double w,double h,bool ghost)
         {
             var a=game.Agent(id);var p=game.Job(id);
-            string away=game.OnLandDuty(id)?"Поручитель":game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
+            string away=game.OnLandDuty(id)?"Поручитель":game.OnLeave(id)?"В отпуске":game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
             bool hot=!ghost&&Hot("person:"+id);
             if(ghost){
                 g.PushTransform(new MatrixTransform(w/140,0,0,h/188,x,y));
@@ -66,8 +67,9 @@ namespace Oprich
             int baseColor=pick?0x68411c:hot?0x4c3824:0x241d16;
             Box(x+3,bottom-32,w-6,29,baseColor);
             if(!busy){
-                double wide=Math.Min(w-14,a.Bonus.Count(n=>n!=0)==1?46:96);
-                Values(a.Bonus,mid-wide*.5,bottom-28,wide,false,16,false);
+                var bonus=game.OfficerBonus(id);
+                double wide=Math.Min(w-14,bonus.Count(n=>n!=0)==1?46:96);
+                Values(bonus,mid-wide*.5,bottom-28,wide,false,16,false);
             }else{
                 Icon(p!=null?"done":"moon",x+10,bottom-27,17,Gold);
                 T(p==null?away:game.Town(p.Case).Name,x+30,bottom-27,15,Paper,w-39,1);
@@ -78,13 +80,17 @@ namespace Oprich
             if(!ghost&&game.Newcomers().Contains(id)&&!busy){
                 Box(x+1,y+1,61,19,Soot);T("Прибыл",x+1,y+2,12.5,Light,61,1,true,true);
             }
+            if(!ghost){
+                int rank=Math.Min(3,game.Assignments(id)/4);
+                for(int j=0;j<rank;j++)Diamond(x+10+10*j,y+107,3,Terracotta);
+            }
             if(ghost)g.Pop();
         }
 
         void OpenRoll(int who=-1)
         {
             var ids=game.Roster();
-            ledger=ids.Contains(who);
+            ledger=ids.Contains(who);servicePage=0;
             if(ledger)inspected=who;
             else if(ids.Contains(selected))inspected=selected;
             if(!ids.Contains(inspected))inspected=ids.First();
@@ -128,9 +134,10 @@ namespace Oprich
 
             Cap("Ход "+(S.D+1)+"   ·   Свободны "+ids.Count(game.Free)+" из "+ids.Count,right,y+29,span-48);
             T("Опричники",right,y+55,33,Light);
+            Button("training","Чины и прокачка",r-184,y+54,184,42,1,"seal");
             double ry=y+112,row=Math.Min(103,445.0/men.Length);
             foreach(int id in men){
-                var man=game.Agent(id);var job=game.Job(id);string away=game.OnLandDuty(id)?"Поручитель":game.Away(id),cmd="inspect:"+id;
+                var man=game.Agent(id);var job=game.Job(id);string away=game.OnLandDuty(id)?"Поручитель":game.OnLeave(id)?"В отпуске":game.Away(id),cmd="inspect:"+id;
                 bool pick=inspected==id;
                 Line(right,ry,r,ry,Edge);
                 if(pick||Hot(cmd))Box(right,ry,span,row,pick?0x4c3823:0x392c1f);
@@ -141,7 +148,7 @@ namespace Oprich
                 T(man.FullName,tx,b-27,20.5,pick?Gold:Light,r-tx-119);
                 string status=away!=null?away+"  ·  Весь ход":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
                 T(status,tx,b+5,16,game.Free(id)?Good:Muted,r-tx-111,0,false,true);
-                Values(man.Bonus,r-124,b-9,110,true,16);
+                Values(game.OfficerBonus(id),r-124,b-9,110,true,16);
                 Add(cmd,right,ry,span,row);
                 ry+=row;
             }
@@ -163,28 +170,30 @@ namespace Oprich
             T("Послужной список",x,y+55,32,Light,w-34);
             Para(a.Service,x,y+107,w,18,Paper,55);
             double ry=y+182;
-            int total=0;
-            int entries=S.History.Count(e=>e.Plans.Any(p=>p.Person==a.Id))+(game.Job(a.Id)!=null?1:0);
-            double step=Math.Min(124,441.0/Math.Max(1,entries));
-            // Keep the historical version of the order that was actually signed.
-            for(int d=S.D;d>=0;d--){
-                bool pending=d==S.D;
-                var p=pending?game.Job(a.Id):S.History[d].Plans.FirstOrDefault(b=>b.Person==a.Id);
-                if(p==null)continue;
+            var entries=Enumerable.Range(0,S.History.Count).Reverse()
+                .Select(d=>Tuple.Create(d,S.History[d].Plans.FirstOrDefault(b=>b.Person==a.Id),false))
+                .Where(e=>e.Item2!=null).ToList();
+            var job=game.Job(a.Id);
+            if(job!=null)entries.Insert(0,Tuple.Create(S.D,job,true));
+            int pages=(entries.Count+3)/4;
+            servicePage=Math.Max(0,Math.Min(servicePage,pages-1));
+            foreach(var e in entries.Skip(servicePage*4).Take(4)){
+                int d=e.Item1;var p=e.Item2;
                 var order=game.Chosen(p,d);
                 Line(x,ry,x+w,ry,Edge);
-                T((pending?"В пути":"Ход "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
-                Icon(Kinds[order.Kind],x,ry+34,19,order.Kind==2?Red:Gold);
-                T(order.Name,x+27,ry+32,17,Light,w-31);
-                Values(Game.Sum(order.Cost,a.Bonus),x+w-218,ry+9,218,true,15);
-                if(step>=86)T(a.Line(order.Kind,order.Voice),x,ry+58,16,Muted,w);
-                if(step>=110&&!pending){
-                    string mark=order.Mark;
-                    T(mark,x,ry+86,16,order.Kind==2?Red:Gold,w);
-                }
-                ry+=step;total++;
+                T((e.Item3?"В пути":"Ход "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
+                Icon(Kinds[order.Kind],x,ry+33,19,order.Kind==2?Red:Gold);
+                T(order.Name,x+27,ry+30,17,Light,w-31);
+                Values(game.Impact(p,d),x+w-218,ry+9,218,true,15);
+                T(e.Item3?a.Line(order.Kind,order.Voice):order.Mark,x,ry+55,16,Muted,w);
+                ry+=94;
             }
-            if(total==0){
+            if(pages>1){
+                if(servicePage>0)Button("servicepage:"+(servicePage-1),"←",x,y+575,75,43);
+                if(servicePage+1<pages)Button("servicepage:"+(servicePage+1),"→",x+w-75,y+575,75,43);
+                T((servicePage+1)+" / "+pages,x+81,y+585,18,Gold,w-162,1);
+            }
+            if(entries.Count==0){
                 Cap("Приказов ещё не было",x,ry);
                 ry+=50;
                 for(int i=0;i<3;i++){
@@ -199,9 +208,9 @@ namespace Oprich
         }
         void SelectOfficer(Agent a,double right,double by,double span)
         {
-            string travel=game.Away(a.Id);var current=game.Job(a.Id);
+            string travel=game.OnLeave(a.Id)?"Отпущен со двора":game.OnLandDuty(a.Id)?"Назначен поручителем":game.Away(a.Id)!=null?"Вернётся на новом ходу":null;var current=game.Job(a.Id);
             if(travel!=null||current==null&&S.Plans.Count==2)
-                Button("close",travel!=null?"Вернётся на новом ходу":"Обе печати заняты",right,by,span,55);
+                Button("close",travel??"Обе печати заняты",right,by,span,55);
             else Button("appoint",current==null?"Выбрать "+a.To:"Открыть поручение",right,by,span,55,1);
         }
     }

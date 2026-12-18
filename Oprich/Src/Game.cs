@@ -119,7 +119,7 @@ namespace Oprich
         public Gazette Gazette;
         bool Valid(Order o,int day)
         {
-            return o.Id>=0 && o.Kind>=0 && o.Kind<=2 && !String.IsNullOrWhiteSpace(o.Mark)
+            return o.Id>=0 && o.Id<Game.AuthoredOrderLimit && o.Kind>=0 && o.Kind<=2 && !String.IsNullOrWhiteSpace(o.Mark)
                 && (!o.Agent.HasValue || Agents.Any(a=>a.Id==o.Agent.Value && a.Day<=day))
                 && o.Cost!=null && o.Cost.Length==5 && (o.Kind==2)==(o.Cost[4]>0)&&!String.IsNullOrWhiteSpace(o.Name)&&!String.IsNullOrWhiteSpace(o.Report)&&!String.IsNullOrWhiteSpace(o.Reply);
         }
@@ -132,7 +132,7 @@ namespace Oprich
                    String.IsNullOrWhiteSpace(p.Title) || String.IsNullOrWhiteSpace(p.Text) || String.IsNullOrWhiteSpace(p.Last)))
                 throw new InvalidDataException("Проверьте главы пролога и цель обряда.");
             foreach(var a in c.Agents){
-                if(String.IsNullOrWhiteSpace(a.Service)||String.IsNullOrWhiteSpace(a.Given)||String.IsNullOrWhiteSpace(a.Name)||String.IsNullOrWhiteSpace(a.To)||
+                if(!Game.HasServicePath(a.Id)||String.IsNullOrWhiteSpace(a.Service)||String.IsNullOrWhiteSpace(a.Given)||String.IsNullOrWhiteSpace(a.Name)||String.IsNullOrWhiteSpace(a.To)||
                     a.Bonus==null||a.Bonus.Length!=5||a.Voice==null||a.Voice.Length!=3||a.Voice.Any(String.IsNullOrWhiteSpace))
                     throw new InvalidDataException("Проверьте запись опричника № "+a.Id);
                 if(!String.IsNullOrEmpty(a.Portrait)&&(a.Rows<1||a.Frames<1||a.Frame<0||a.Frame>=a.Frames*a.Rows))
@@ -169,13 +169,14 @@ namespace Oprich
     {
         public Plan[] Plans;
         public LandPosting Posting;
+        public Leave Leave;
         public Writ Writ;
         public string Key, Title, Text;
         public int[] Delta, Values;
     }
     public class State
     {
-        public int Version = 1, D;
+        public int Version = 2, D, TrainingStart;
         public int Intro; // One-based page. Zero in existing saves and after the prologue.
         public int Horseshoe; // Zero in existing saves and before the visitor is answered.
         public int[] Values;
@@ -185,6 +186,7 @@ namespace Oprich
         public string End = "";
         public bool Muted, Morning;
         public LandPosting Posting;
+        public Leave Leave;
         public Writ Writ;
     }
     public class Forecast
@@ -209,7 +211,7 @@ namespace Oprich
         }
         public void Restart(bool withPrologue=false)
         {
-            S = new State { Intro = withPrologue ? 1 : 0, Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
+            S = new State { TrainingStart = 1, Intro = withPrologue ? 1 : 0, Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
         }
         public Agent Agent(int id) { return agents[id]; }
         public static int[] Sum(params int[][] rows)
@@ -241,7 +243,7 @@ namespace Oprich
             if(a==null)return Flag(v.Flag,day);
             if(a[0]>day||a[0]>S.History.Count)return false;
             var p=S.History[a[0]-1].Plans.FirstOrDefault(x=>x.Case==a[1]);
-            return a[2]==(p==null?-1:p.Action);
+            return a[2]==(p==null?-1:StoryOrder(p.Action));
         }
         // The visitor follows the actual sealed Moscow order, not the account given to Ivan.
         public int HorseshoeRoute
@@ -311,24 +313,23 @@ namespace Oprich
                 if (p.Person == id && Town(p.Case, S.D - 1).Far) return "Из " + Town(p.Case, S.D - 1).From;
             return null;
         }
-        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null && !OnLandDuty(id); }
+        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null && !OnLandDuty(id) && !OnLeave(id); }
         public bool Send(int i, int action, int id) { return Dispatch(i,action,id,false); }
         internal bool Replay(Plan p) { return Dispatch(p.Case,p.Action,p.Person,true); }
         bool Dispatch(int i,int action,int id,bool replay)
         {
             if (S.Intro!=0 || S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i >= Day.Tasks.Length || At(i) != null || !Free(id))
                 return false;
-            var task=See(i);
-            var order=replay?task.Recorded(action):task.Find(action);
+            var order=FindOrder(i,action,-1,replay);
             if(order==null || !order.Allows(id))return false;
             S.Plans.Add(new Plan { Case = i, Action = action, Person = id });
             return true;
         }
-        public Order Chosen(Plan p,int day=-1) { return See(p.Case,day).Recorded(p.Action); }
+        public Order Chosen(Plan p,int day=-1) { return FindOrder(p.Case,p.Action,day,true); }
         public int[] OrderImpact(int index,Order order,int person,int day=-1)
         {
             var cover=new[]{0,0,0,LandCover(index,order,day),0};
-            return person<0?Sum(order.Cost,cover):Sum(order.Cost,Agent(person).Bonus,cover);
+            return person<0?Sum(order.Cost,cover):Sum(order.Cost,OfficerBonus(person,day),cover);
         }
         public int[] Impact(Plan p,int day=-1) { return OrderImpact(p.Case,Chosen(p,day),p.Person,day); }
 
@@ -390,11 +391,11 @@ namespace Oprich
         {
             if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
             var f = Preview(index);
-            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Posting = S.Posting, Key = f.Report.Key, Title = f.Report.Title,
+            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Posting = S.Posting, Leave = S.Leave, Key = f.Report.Key, Title = f.Report.Title,
                 Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
             S.Values = f.Values;
             S.End = f.End;
-            S.Plans.Clear(); S.Writ = null; S.Posting = null;
+            S.Plans.Clear(); S.Writ = null; S.Posting = null; S.Leave=null;
             if (S.End == "") { S.D++; S.Morning = true; }
             return true;
         }
@@ -407,16 +408,23 @@ namespace Oprich
         // Recreate a save by replaying the player's choices. Reject incomplete or contradictory files.
         public bool Restore(State saved)
         {
-            if (saved == null || saved.Version != 1 || saved.D < 0 || saved.D >= Book.Days.Length) return false;
+            if (saved==null || (saved.Version!=1&&saved.Version!=2) || saved.D<0 || saved.D>=Book.Days.Length ||
+                saved.History==null || saved.History.Count>Book.Days.Length || saved.Plans==null) return false;
+            // Old journals replay under the old rules, then inherit service credit at the next open turn.
+            int start=saved.Version==1?saved.History.Count+1:saved.TrainingStart;
+            if(start<1 || start>saved.History.Count+1 ||
+               (saved.Version==1&&(saved.Leave!=null||saved.History.Any(e=>e==null||e.Leave!=null))))return false;
             if(saved.Intro<0 || saved.Intro>Book.Prologue.Length) return false;
             if(saved.Intro!=0 && (saved.D!=0 || saved.End!="" || saved.Morning ||
-               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null || saved.Posting!=null))return false;
+               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null || saved.Posting!=null || saved.Leave!=null))return false;
             var probe = new Game(Book);
+            probe.S.TrainingStart=start;
             foreach (var e in saved.History)
             {
-                if (e.Plans.Length != 2 || !probe.Accept(e.Writ)) return false;
+                if (e==null || e.Plans==null || e.Plans.Length != 2 || !probe.Accept(e.Writ)) return false;
                 foreach (var p in e.Plans) if (!probe.Replay(p)) return false;
                 if(e.Posting!=null && !probe.Post(e.Posting))return false;
+                if(e.Leave!=null && !probe.SetLeave(e.Leave))return false;
                 int index = probe.Reports().FindIndex(x => x.Key == e.Key);
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
                 probe.S.Morning = false;
@@ -428,8 +436,8 @@ namespace Oprich
             if (saved.End == "win") probe.Summon();
             if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
             foreach (var p in saved.Plans) if (!probe.Replay(p)) return false;
-            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null || saved.Posting != null)) return false;
-            if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting))) return false;
+            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null || saved.Posting != null || saved.Leave != null)) return false;
+            if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting)) || (saved.Leave!=null&&!probe.SetLeave(saved.Leave))) return false;
             probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;

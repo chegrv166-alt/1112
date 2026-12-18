@@ -32,8 +32,8 @@ namespace Oprich
         public bool OnLandDuty(int person) { return S.Posting!=null && S.Posting.Person==person; }
         public bool CanPost(int person)
         {
-            if(!LandsUnlocked || S.Intro!=0 || S.Morning || S.End!="" || Away(person)!=null || Job(person)!=null)return false;
-            var ready=Roster().Where(id=>Away(id)==null&&Job(id)==null).ToArray();
+            if(!LandsUnlocked || S.Intro!=0 || S.Morning || S.End!="" || OnLeave(person) || Away(person)!=null || Job(person)!=null)return false;
+            var ready=Roster().Where(id=>Away(id)==null&&Job(id)==null&&!OnLeave(id)).ToArray();
             return ready.Contains(person) && ready.Length-1>=2-S.Plans.Count;
         }
         public bool Post(LandPosting pick)

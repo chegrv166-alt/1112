@@ -90,7 +90,7 @@ namespace Oprich
                 var past=S.History[d];
                 for(int i=0;i<3;i++){
                     var c=See(i,d);var p=past.Plans.FirstOrDefault(x=>x.Case==i);
-                    var order=p==null?null:c.Recorded(p.Action);
+                    var order=p==null?null:Chosen(p,d);
                     yield return new Trace{Day=d+1,Town=c.Town,Kind=p==null?3:order.Kind,Case=c.Name,
                         Caption=p==null?c.OmitMark:order.Mark,Action=p==null?"Без приказа":Agent(p.Person).Name+" · "+order.Name,
                         Delta=p==null?c.Omit:Impact(p,d)};

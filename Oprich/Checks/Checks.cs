@@ -324,6 +324,89 @@ new[]{1,1,1,2,0,2,0}
             Must(g.Reason(new[]{50,50,50,0,33})=="rite","original rite takes precedence");
             Console.WriteLine("OK: territories unlock at seven, forecasts, local influence, ritual cover, replay and turn-fourteen ending.");
         }
+        internal static readonly int[][] ServiceRun={
+            new[]{0,1,3,1,0,0,0},
+            new[]{0,0,3,1,0,2,3},
+            new[]{1,1,4,2,0,3,0},
+            new[]{1,0,2,2,0,3,1},
+            new[]{0,0,4,2,0,3,3},
+            new[]{1,1,2,2,0,3,0},
+            new[]{0,1,3,1,3,2,0},
+            new[]{1,1,3,2,0,5,0},
+            new[]{0,1,2,1,130,3,0},
+            new[]{0,1,0,1,130,3,0},
+            new[]{0,1,2,1,130,3,0},
+            new[]{0,0,1,2,130,3,0},
+            new[]{0,0,0,1,0,4,0},
+            new[]{0,0,1,1,130,3,0},
+        };
+        internal static void SendServiceTurn(Game game,int day)
+        {
+            var a=ServiceRun[day];
+            Must(game.Send(a[0],a[1],a[2])&&game.Send(a[3],a[4],a[5]),"service dispatch "+day);
+        }
+        static void Service(Campaign c)
+        {
+            var game=new Game(c);
+            var replay=new Game(c);
+            var old=new Game(c);
+            old.S.Version=1;old.S.TrainingStart=Campaign.Turns+1;
+            const int who=3;
+            for(int d=0;d<Campaign.Turns;d++){
+                var a=ServiceRun[d];
+                Must(game.Assignments(who)==Math.Min(d,12),"only sealed assignments");
+                int[] before=game.OfficerBonus(who);
+                Must(before[2]==(d<4?6:d<8?8:10)&&before[1]==(d==13?3:0),"bonuses apply after their seal");
+                if(d<8){
+                    Must(game.ServiceOrder(0,who)==null,"no early personal orders");
+                    SendServiceTurn(old,d);
+                    Must(old.Seal(a[6]),"write old save");old.S.Morning=false;
+                }
+                if(d==8){
+                    Must(replay.Restore(old.S)&&replay.S.TrainingStart==9&&replay.OfficerBonus(who)[2]==10&&
+                        replay.OfficerBonus(who,7)[2]==6,"old save retains results and inherits rank");
+                    Must(replay.Restore(replay.S),"migrated saves stay replayable");
+                    var personal=game.ServiceOrder(a[3],who);
+                    Must(personal.Id==a[4]&&personal.Agent==who&&!game.Send(a[3],a[4],0),"personal order is exclusive");
+                    Must(game.Send(a[3],a[4],who)&&game.Assignments(who)==8,"dispatch does not award rank");
+                    game.S.Plans.Clear();
+                    Must(game.Assignments(who)==8,"recall never gives credit");
+                }
+                if(d==12){
+                    var grant=new Leave{Person=who,Track=1};
+                    Must(!game.SetLeave(new Leave{Person=0,Track=1})&&!game.SetLeave(new Leave{Person=who,Track=2}),"invalid leave");
+                    Must(game.SetLeave(grant)&&game.OnLeave(who)&&!game.Free(who)&&!game.CanPost(who)
+                        &&!game.Send(0,0,who)&&game.OfficerBonus(who)[1]==0,"leave reserves the officer without a seal");
+                    Must(game.SetLeave(null)&&game.Free(who),"leave can be cancelled");
+                    Must(game.SetLeave(grant),"reassign leave");
+                }
+                SendServiceTurn(game,d);
+                Must(replay.Restore(game.S)&&replay.Assignments(who)==game.Assignments(who),"rank and pending actions restore");
+                Must(game.Preview(a[6]).Values.SequenceEqual(replay.Preview(a[6]).Values),"restored forecast");
+                Must(game.Seal(a[6]),"sign promotion run");
+                game.S.Morning=false;
+                Must(replay.Restore(game.S)&&game.Marks().Select(m=>m.Action).SequenceEqual(replay.Marks().Select(m=>m.Action)),
+                    "replay historical personal orders");
+            }
+            Must(game.S.History.Count==14&&game.Assignments(who)==13&&game.Patronage(who).Track==1&&
+                 game.OfficerBonus(who,12)[1]==0&&game.OfficerBonus(who,13)[1]==3,"historical service bonuses");
+            using(var data=new MemoryStream()){
+                new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(State)).WriteObject(data,game.S);
+                data.Position=0;
+                Must(replay.Restore(Files.Read<State>(data))&&replay.Patronage(who).Track==1,"JSON round trip");
+            }
+            // Every officer has a distinct personal order, and strengthened secrecy has the correct sign.
+            for(int id=0;id<c.Agents.Length;id++){
+                game.Restart();
+                game.S.D=10;
+                for(int d=0;d<8;d++)game.S.History.Add(new Entry{Plans=new[]{new Plan{Person=id}}});
+                var special=Enumerable.Range(0,3).Select(i=>game.ServiceOrder(i,id)).FirstOrDefault(o=>o!=null);
+                Must(special!=null&&special.Agent==id&&special.Name==game.Path(id).Name,"signature order for "+id);
+                int stat=game.Path(id).Primary;
+                Must(game.OfficerBonus(id)[stat]-c.Agents[id].Bonus[stat]==(stat==3?-4:4),"profile rank effect");
+            }
+            Console.WriteLine("OK: 4/8/12 jobs, exclusive orders, leave, historical bonuses, old/new saves.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -335,11 +418,16 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
             new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
+            var veterans=new Game(c);
+            for(int d=0;d<12;d++){
+                SendServiceTurn(veterans,d);Must(veterans.Seal(ServiceRun[d][6]),"veteran UI fixture");veterans.S.Morning=false;
+            }
+            new Board(veterans,null).DemoTraining(args.Contains("--screens"));
             return 0;
         }
     }
@@ -385,6 +473,18 @@ new[]{1,1,1,2,0,2,0}
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void DemoTraining(bool capture)
+        {
+            Tap("company");Tap("training");Tap("inspect:3");
+            Checks.Must(screen=="training"&&game.Assignments(3)==12,"veteran visible");
+            Tap("grant:1");
+            Checks.Must(game.OnLeave(3)&&!game.Free(3),"patronage can be scheduled in the window");
+            if(capture)Snapshot("Training",1366,768);
+            Tap("grantcancel");Tap("close");
+            Checks.Must(screen=="company"&&game.Free(3),"cancel and return to the same officer");
+            Tap("service");Tap("servicepage:1");
+            Checks.Must(servicePage==1,"ledger pagination");
         }
         public void DemoLands(bool capture)
         {

@@ -57,8 +57,15 @@ namespace Oprich
                 Para("В книгу внесли "+n+" "+Word(n,"имя","имени","имён")+". "+game.Book.Whispers[S.D-1],l+54,y+320,span-68,17,Paper,52);
             }
             Totals(l,y+395,span,S.Values);
+            var promoted=night.Plans.Select(p=>p.Person)
+                .Where(id=>new[]{Game.Experienced,Game.Distinction,Game.Veteran}.Contains(game.Assignments(id)))
+                .Select(id=>game.Agent(id).Name+" · "+Game.GradeName(game.Assignments(id))).ToArray();
             if(S.D+1==Game.LandUnlock){
                 T("Открылась «Борьба за земли»",l,y+458,17,Gold,span);
+            }else if(promoted.Length>0){
+                T(String.Join("   /   ",promoted),l,y+458,17,Gold,span);
+            }else if(night.Leave!=null){
+                T(game.Agent(night.Leave.Person).Name+" вернулся с пожалованием",l,y+458,17,Gold,span);
             }else if(game.LandActive(S.D)){
                 int count=game.LandAt(S.D).Count(v=>v>=Game.LandHold);
                 T("Поручители  ·  Округов в опоре: "+count+" из "+Game.LandGoal,l,y+458,17,Gold,span);
@@ -70,7 +77,7 @@ namespace Oprich
                 Portrait(a.Id,l,y+499,116);
                 Cap("В опричном дворе",l+134,y+492);
                 T(a.Address,l+134,y+519,22,Light,299);
-                Values(a.Bonus,l+435,y+522,span-435,true);
+                Values(game.OfficerBonus(a.Id),l+435,y+522,span-435,true);
                 Para(game.Welcome(a),l+134,y+555,span-140,17,Paper,73);
                 if(people.Count>1)Pager(l+275,y+486,span-275,people.Count);
             }
@@ -203,7 +210,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.8 / Две недели",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.9 / Чины",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }
