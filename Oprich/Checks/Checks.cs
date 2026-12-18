@@ -203,6 +203,44 @@ namespace Oprich
             }
             Console.WriteLine("OK: {0} settlements, district boundaries, choices, echoes, history and replay.",c.Towns.Length);
         }
+        internal static Game FirstNight(Campaign c,int action,int report)
+        {
+            var game=new Game(c);
+            Must(game.Send(0,action,3)&&game.Send(1,0,2)&&game.Seal(report),"first night path");
+            return game;
+        }
+        static void Horseshoe(Campaign c)
+        {
+            Must(!FirstNight(c,0,0).PendingHorseshoe,"ordinary order has no visitor");
+            var texts=new HashSet<string>();
+            foreach(int action in new[]{3,2})foreach(int choice in new[]{1,2,3})
+            {
+                var game=FirstNight(c,action,choice%2);
+                var resumed=new Game(c);
+                var standings=(int[])game.S.Values.Clone();
+                Must(game.PendingHorseshoe&&game.HorseshoeRoute==(action==3?1:2),"visitor follows sealed order");
+                Must(!game.ChooseHorseshoe(0)&&!game.ChooseHorseshoe(4),"reject invalid visitor choice");
+                Must(resumed.Restore(game.S)&&resumed.PendingHorseshoe,"restore pending visit");
+                Must(resumed.ChooseHorseshoe(choice)&&!resumed.ChooseHorseshoe(choice)&&!resumed.PendingHorseshoe,"one reply only");
+                using(var data=new MemoryStream()){
+                    new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(State)).WriteObject(data,resumed.S);
+                    data.Position=0;
+                    Must(game.Restore(Files.Read<State>(data))&&game.S.Horseshoe==choice,"choice survives real serialization");
+                }
+                Must(game.S.Values.SequenceEqual(standings)&&game.S.Plans.Count==0,"visitor spends no seal and changes no standings");
+                Must((game.CourtScene()==c.Horseshoe.Court)==(choice==2),"shoe reaches next audience only if taken");
+                game.S.Morning=false;
+                Must(game.Send(0,0,0)&&game.Send(1,0,3)&&game.Seal(1)&&game.S.D==2&&game.S.End=="","visit leads to day three");
+                var original=game.Book.Days[2].Tasks[0];
+                var caseNow=game.See(0);
+                Must(caseNow.Orders.SequenceEqual(original.Orders)&&texts.Add(caseNow.Text),"each path has distinct testimony, same orders");
+                Must(resumed.Restore(game.S)&&resumed.See(0).Text==caseNow.Text,"testimony survives replay");
+            }
+            var invalid=FirstNight(c,0,0);
+            invalid.S.Horseshoe=1;
+            Must(!new Game(c).Restore(invalid.S),"no visitor choice without eligible order");
+            Console.WriteLine("OK: six Horseshoe paths, day three, night saves, no extra seal or balancing change.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -214,9 +252,10 @@ namespace Oprich
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
+            new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
             return 0;
         }
     }
@@ -262,6 +301,17 @@ namespace Oprich
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void DemoHorseshoe(bool capture)
+        {
+            Tap("close");
+            Checks.Must(screen=="horseshoe"&&game.PendingHorseshoe,"night reaches visitor");
+            if(capture)Snapshot("Horseshoe",1366,768);
+            Tap("close");
+            Checks.Must(screen=="night"&&game.PendingHorseshoe,"back does not resolve visitor");
+            Tap("close");Tap("horseshoe:2");
+            Checks.Must(screen==""&&!S.Morning&&S.Horseshoe==2&&S.Plans.Count==0,
+                "visitor choice returns to the morning map");
         }
         public void Demo(bool capture)
         {

@@ -73,7 +73,25 @@ namespace Oprich
             T("Царь ждёт вестей из "+game.Town(game.Day.Want).From,l,yy+15,18,Gold,385);
             T("Война   ·   "+game.Day.Front,l+385,yy+16,16,Muted,170,2);
             Values(game.War(),l+558,yy+15,span-558,true,16);
-            Button("close","День "+(S.D+1),l,yy+57,span,51,1,"sun");
+            Button("close",game.PendingHorseshoe?"Кто-то стучит в дверь":"День "+(S.D+1),l,yy+57,span,51,1,"sun");
+        }
+        void Horseshoe()
+        {
+            var episode=game.Book.Horseshoe;
+            double w=785,h=682,x=(W-w)/2,y=(H-h)/2,l=x+42,span=w-84;
+            Cover(x,y,w,h,false);
+            Pic("scene0",x+5,y+5,w-10,174,.44);
+            Wash(x+5,y+94,w-10,86,Dark,Dark,0,255);
+            Cap("После первой печати   ·   Москва",l,y+177,span);
+            T("Подкова у двери",l,y+208,37,Light,span);
+            Para(game.HorseshoeRoute==1?episode.Patrol:episode.Offering,l,y+264,span,21,Paper,90);
+            for(int i=0;i<episode.Options.Length;i++){
+                var opt=episode.Options[i];
+                double yy=y+361+i*82;
+                Button("horseshoe:"+(i+1),opt.Title,l,yy,span,45);
+                T(opt.Promise,l+8,yy+49,16,Paper,span-16,1);
+            }
+            Button("close","Назад к докладу",l,y+624,216,39);
         }
         void End()
         {

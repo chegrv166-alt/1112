@@ -48,6 +48,12 @@ namespace Oprich
         {
             return Legacy!=null && Legacy.Id==id ? Legacy : Find(id);
         }
+        public Case WithText(string text)
+        {
+            var c = (Case)MemberwiseClone();
+            c.Text = text;
+            return c;
+        }
         public Case Variant(Variant v)
         {
             if (v == null) return this;
@@ -80,11 +86,29 @@ namespace Oprich
         public int Art;
         public string Caption, Title, Text, Last;
     }
+    public class HorseshoeEpisode
+    {
+        public string Patrol, Offering, Court;
+        public HorseshoeOption[] Options;
+        public bool Valid()
+        {
+            return !String.IsNullOrWhiteSpace(Patrol) && !String.IsNullOrWhiteSpace(Offering) &&
+                !String.IsNullOrWhiteSpace(Court) && Options != null && Options.Length == 3 &&
+                Options.All(o => o != null && !String.IsNullOrWhiteSpace(o.Title) &&
+                    !String.IsNullOrWhiteSpace(o.Promise) && !String.IsNullOrWhiteSpace(o.Patrol) &&
+                    !String.IsNullOrWhiteSpace(o.Offering));
+        }
+    }
+    public class HorseshoeOption
+    {
+        public string Title, Promise, Patrol, Offering;
+    }
     public class Campaign
     {
         public int Goal;
         public Chapter[] Prologue;
         public int[] Opening;
+        public HorseshoeEpisode Horseshoe;
         public Town[] Towns;
         public Agent[] Agents;
         public Day[] Days;
@@ -112,6 +136,8 @@ namespace Oprich
                 if(!String.IsNullOrEmpty(a.Portrait)&&(a.Rows<1||a.Frames<1||a.Frame<0||a.Frame>=a.Frames*a.Rows))
                     throw new InvalidDataException("Нет портрета для "+a.FullName);
             }
+            if(c.Horseshoe == null || !c.Horseshoe.Valid())
+                throw new InvalidDataException("Проверьте ночное дело «Подкова у двери».");
             c.Gazette=Files.Resource<Gazette>("Parishes.json");
             c.Gazette.Check(c);
             for(int d=0;d<c.Days.Length;d++){
@@ -148,6 +174,7 @@ namespace Oprich
     {
         public int Version = 1, D;
         public int Intro; // One-based page. Zero in existing saves and after the prologue.
+        public int Horseshoe; // Zero in existing saves and before the visitor is answered.
         public int[] Values;
         public List<Plan> Plans = new List<Plan>();
         public List<Entry> History = new List<Entry>();
@@ -210,11 +237,42 @@ namespace Oprich
             var p=S.History[a[0]-1].Plans.FirstOrDefault(x=>x.Case==a[1]);
             return a[2]==(p==null?-1:p.Action);
         }
+        // The visitor follows the actual sealed Moscow order, not the account given to Ivan.
+        public int HorseshoeRoute
+        {
+            get
+            {
+                if (S.History.Count == 0) return 0;
+                var p = S.History[0].Plans.FirstOrDefault(x => x.Case == 0);
+                if (p == null) return 0;
+                return p.Action == 3 ? 1 : p.Action == 2 ? 2 : 0;
+            }
+        }
+        public bool PendingHorseshoe
+        {
+            get { return S.D == 1 && S.Morning && S.End == "" && S.Horseshoe == 0 && HorseshoeRoute != 0; }
+        }
+        public bool ChooseHorseshoe(int choice)
+        {
+            if (!PendingHorseshoe || choice < 1 || choice > Book.Horseshoe.Options.Length) return false;
+            S.Horseshoe = choice;
+            return true;
+        }
+        public string CourtScene()
+        {
+            return S.D == 1 && S.Horseshoe == 2 ? Book.Horseshoe.Court : Day.Scene;
+        }
         public Case See(int index, int day = -1)
         {
             int d = day < 0 ? S.D : day;
             var v = Book.Alternatives.FirstOrDefault(a => a.Day == d + 1 && a.Index == index && Matches(a,d));
-            return Book.Days[d].Tasks[index].Variant(v);
+            var result = Book.Days[d].Tasks[index].Variant(v);
+            if (d == 2 && index == 0 && S.Horseshoe > 0 && HorseshoeRoute != 0)
+            {
+                var response = Book.Horseshoe.Options[S.Horseshoe-1];
+                return result.WithText(HorseshoeRoute == 1 ? response.Patrol : response.Offering);
+            }
+            return result;
         }
         public List<int> Roster(int day = -1)
         {
@@ -350,6 +408,10 @@ namespace Oprich
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
                 probe.S.Morning = false;
             }
+            if (saved.Horseshoe != 0 && (saved.Horseshoe < 1 ||
+                saved.Horseshoe > Book.Horseshoe.Options.Length || probe.HorseshoeRoute == 0 ||
+                saved.D < 1)) return false;
+            probe.S.Horseshoe = saved.Horseshoe;
             if (saved.End == "win") probe.Summon();
             if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
             foreach (var p in saved.Plans) if (!probe.Replay(p)) return false;

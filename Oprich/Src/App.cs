@@ -192,8 +192,10 @@ namespace Oprich
             }
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
+            if(screen=="horseshoe"){Show("night");return;}
             if(screen=="night")
             {
+                if(game.PendingHorseshoe){Show("horseshoe");return;}
                 S.Morning=false;Save();
                 foreach(int id in game.Newcomers())Reveal(id);
             }
@@ -273,6 +275,11 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "horseshoe":
+                    if(screen=="horseshoe" && game.ChooseHorseshoe(n)){
+                        Save();Show("night");Dismiss();
+                    }
+                    break;
                 case "prologue":Show("prologue");break;
                 case "next":TurnPrologue(1);break;
                 case "back":TurnPrologue(-1);break;

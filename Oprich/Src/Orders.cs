@@ -204,7 +204,7 @@ namespace Oprich
             Wash(x+5,y+134,480,86,Dark,Dark,0,255);Line(split,y+5,split,y+h-5,Edge);
             Cap("Вечер "+(S.D+1)+"   ·   Аудиенция",x+33,y+230);
             T("Иван IV",x+32,y+263,36);
-            Para(game.Day.Scene,x+33,y+320,416,19,Paper,82);
+            Para(game.CourtScene(),x+33,y+320,416,19,Paper,82);
             Line(x+33,y+420,split-34,y+420,Edge);
             Para("«"+game.Day.Speech+"»",x+33,y+443,416,25,Light,147);
             Cap("К исходу дня   ·   с докладом",x+33,y+598);
