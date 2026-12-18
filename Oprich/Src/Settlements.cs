@@ -98,8 +98,8 @@ namespace Oprich
             T(h.Title,l,y+62,33,Light,span);
             Para(h.Story,l,y+119,span,20,Paper,112);
             bool mine=S.Writ!=null&&S.Writ.Zone==z;
-            string prompt=S.Writ==null?"Одно местное распоряжение в день. Посланник не нужен.":
-                mine?"Можно изменить распоряжение до вечерней печати.":
+            string prompt=S.Writ==null?"Одно местное распоряжение за ход. Посланник не нужен.":
+                mine?"Можно изменить распоряжение до печати.":
                 "Новый выбор отменит распоряжение для города "+game.Book.Towns[game.Local(S.Writ.Zone).Town].Name+".";
             T(prompt,l,y+239,17,Gold,span);
             for(int i=0;i<2;i++){
@@ -135,7 +135,7 @@ namespace Oprich
             if(history.Length==0)T("Записей пока нет.",l,yy,17,Muted);
             foreach(var t in history.Skip(page*3).Take(3)){
                 Line(l,yy,l+span,yy,Edge);
-                T("День "+t.Day+"   ·   "+t.Caption,l,yy+9,20,t.Kind==2?Red:Gold,span-208);
+                T("Ход "+t.Day+"   ·   "+t.Caption,l,yy+9,20,t.Kind==2?Red:Gold,span-208);
                 Values(t.Delta,l+span-202,yy+12,202,true,15);
                 T(t.Case+"   ·   "+t.Action,l,yy+46,17,Light,span);
                 yy+=93;

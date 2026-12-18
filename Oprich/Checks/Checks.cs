@@ -15,7 +15,15 @@ namespace Oprich
         public static void Must(bool value,string label){if(!value)throw new InvalidOperationException(label);}
         public static readonly int[][] Victory={
             new[]{0,0,3,1,2,1,2},new[]{0,2,2,1,0,0,3},new[]{0,1,2,1,2,3,0},
-            new[]{0,0,1,1,2,0,2},new[]{1,2,2,2,0,3,3},new[]{0,2,1,2,0,3,2}
+            new[]{0,0,1,1,2,0,2},new[]{1,2,2,2,0,3,3},new[]{0,2,1,2,0,3,2},
+new[]{0,1,2,2,0,5,0},
+new[]{0,1,2,1,1,5,0},
+new[]{0,1,3,1,0,4,0},
+new[]{0,1,2,1,0,4,0},
+new[]{0,0,2,1,1,3,1},
+new[]{0,0,1,2,0,2,0},
+new[]{0,0,2,1,0,5,0},
+new[]{1,1,1,2,0,2,0}
         };
         static void Reference(Campaign c)
         {
@@ -32,7 +40,8 @@ namespace Oprich
                     game.S.Values=start;
                     for(int i=0;i<game.Reports().Count;i++){
                         var f=game.Preview(i);count++;
-                        stream.Append(String.Join(",",f.Before)+"|"+String.Join(",",f.Report.Change)+"|"+String.Join(",",f.Values)+"|"+f.End+"\n");
+                        string oldEnd=Game.IsDefeat(f.End)?f.End:f.Values[4]>=c.Goal?"rite":d==6?"late":"";
+                        stream.Append(String.Join(",",f.Before)+"|"+String.Join(",",f.Report.Change)+"|"+String.Join(",",f.Values)+"|"+oldEnd+"\n");
                     }
                 }
             }
@@ -48,7 +57,9 @@ namespace Oprich
             var tasks=c.Days.SelectMany(d=>d.Tasks).ToArray();
             var orders=tasks.SelectMany(t=>t.Orders).ToArray();
             Must(tasks.Select(t=>t.Orders.Length).Distinct().OrderBy(x=>x).SequenceEqual(new[]{2,3,4,5}) &&
-                 c.Gazette.Duties.Sum(row=>row.Length)==14,"varied cases");
+                 tasks.Length==42 && c.Gazette.Duties.Sum(row=>row.Length)==28 &&
+                 tasks.Select(t=>t.Name).Distinct().Count()==42 &&
+                 c.Gazette.Duties.SelectMany(row=>row).Select(h=>h.Title).Distinct().Count()==28,"varied cases");
             Must(c.Agents.All(a=>orders.Any(o=>o.Agent==a.Id)),"each agent has a personal order");
             Must(orders.Select(o=>o.Report).Distinct().Count()==orders.Length &&
                  orders.Select(o=>o.Reply).Distinct().Count()==orders.Length,"unique testimony");
@@ -129,6 +140,9 @@ namespace Oprich
                 Must(game.Send(r[0],r[1],r[2]),"send A");Must(!game.Send(r[3],r[4],r[2]),"reuse forbidden");
                 Must(game.Send(r[3],r[4],r[5]),"send B");var f=game.Preview(r[6]);
                 Must(game.Seal(r[6])&&!game.Seal(r[6]),"seal exactly once");
+                if(game.S.History.Count<Victory.Length)Must(game.S.End==""&&!game.Summon()
+                    &&game.S.D==game.S.History.Count,"no successful early ending");
+                if(game.S.History.Count==6)Must(game.S.Values[4]==33,"book ready before the final turn");
                 Must(f.Values.SequenceEqual(game.S.Values),"signed limits");
                 Files.Save(game.S,save);
                 var resumed=new Game(c);Must(Files.Load(resumed,save)&&resumed.S.Hand.First()==2,"replay");
@@ -136,7 +150,10 @@ namespace Oprich
                 if(game.S.D==2)Must(game.Away(1)!=null&&game.Newcomers().SequenceEqual(new[]{4})&&game.See(0).Text.Contains("конюх служит"),"groom in service");
                 if(game.S.D==4)Must(game.Newcomers().SequenceEqual(new[]{5})&&game.See(0).Text.Contains("присягали Грязному"),"forced testimony");
             }
-            Must(game.S.End=="rite"&&game.S.Values[4]==33&&game.Summon()&&!game.Summon(),"winning route");
+            Must(game.S.History.Count==Campaign.Turns&&game.S.End=="rite"&&game.S.Values[4]>=33
+                &&game.Summon()&&!game.Summon(),"winning route on the final turn");
+            Must(Game.TurnStart(0)==new DateTime(1569,1,1)&&Game.TurnStart(6)==new DateTime(1569,3,26)&&
+                Game.TurnStart(13).AddDays(13)==new DateTime(1569,7,15),"calendar is fourteen fortnights");
             Must(Files.Load(new Game(c),save+".bak"),"backup");
             string legacy=File.ReadAllText(save).Replace(",\"Writ\":null","");
             Must(!legacy.Contains("\"Writ\""),"old save fixture");
@@ -146,7 +163,7 @@ namespace Oprich
             Must(game.Reason(new[]{0,1,1,0,33})=="crown","dismissal");
             Must(game.Reason(new[]{1,0,1,0,33})=="church","church");
             Must(game.Reason(new[]{1,1,0,0,33})=="west","war");game.S.D=1;
-            Must(game.Reason(new[]{1,1,0,0,33})=="south","south");game.S.D=6;
+            Must(game.Reason(new[]{1,1,0,0,33})=="south","south");game.S.D=Campaign.Turns-1;
             Must(game.Reason(new[]{1,1,1,0,32})=="late","time");
             Console.WriteLine("OK: travel, newcomers, saves, branching, victory and all defeats.");
         }
@@ -245,47 +262,67 @@ namespace Oprich
         {
             var g=new Game(c);
             var replay=new Game(c);
-            Must(g.LandAt(0).All(x=>x==0)&&!g.LandActive(0),"new maps are neutral");
-            Must(!g.Post(new LandPosting{Person=3,Region=5}),"reject invalid district");
-            Must(g.Post(new LandPosting{Person=3,Region=3})&&!g.Free(3)&&
-                !g.Send(0,3,3),"post reserves the officer");
-            Must(g.Post(null)&&g.Free(3),"recall frees the officer");
-            Must(g.Send(0,0,0)&&g.Send(2,0,1)&&!g.Post(new LandPosting{Person=1,Region=3}),"cannot reuse a messenger");
-            Must(g.Post(new LandPosting{Person=3,Region=3}),"east posted");
-            var east=g.LandTonight();
-            Must(east.SequenceEqual(new[]{1,-1,0,2,1})&&g.LandAt(0).All(x=>x==0),"preview only");
-            var brief=g.Local(0);
-            var writ=new Writ{Zone=0,Choice=0};
-            Must(g.Accept(writ)&&g.LandTonight()[g.RegionOf(brief.Town)]==east[g.RegionOf(brief.Town)]+1,"local writ enters the forecast");
-            Must(g.Accept(null)&&replay.Restore(g.S)&&replay.S.Posting.Region==3&&
-                replay.LandTonight().SequenceEqual(east),"unsealed posting restores");
-            Must(g.Seal(0)&&g.S.Posting==null&&g.LandAt(1).SequenceEqual(east),"night commits the preview");
-            g.S.Morning=false;
-            Must(g.LandCover(0,g.See(0).Find(2))==-5&&g.LandCover(0,g.See(0).Find(0))==0,"support covers a rite only");
-            Must(replay.Restore(g.S)&&replay.LandAt(1).SequenceEqual(east),"sealed control restores");
-
             var path=new[]{
-                new[]{1,1,1,0,0,0,1,2,0},new[]{1,1,2,0,0,3,2,0,0},
-                new[]{1,1,3,2,0,0,0,1,0},new[]{0,1,2,1,0,0,1,1,0},
-                new[]{1,4,5,2,1,4,2,1,0},new[]{2,0,2,1,0,4,1,0,0},
-                new[]{1,0,2,2,0,1,3,0,0}
+                new[]{0,1,0,2,0,3,0},
+                new[]{0,0,0,1,0,3,3},
+                new[]{0,0,2,1,0,4,1},
+                new[]{0,0,2,1,1,3,1},
+                new[]{0,0,0,2,0,5,3},
+                new[]{1,1,2,2,0,5,0},
+                new[]{0,0,2,1,0,5,0,1,0},
+                new[]{0,0,3,2,0,4,0,2,0},
+                new[]{1,0,3,2,0,4,0,4,0},
+                new[]{1,0,1,2,0,4,1,3,0},
+                new[]{0,0,3,1,1,4,1,3,0},
+                new[]{0,0,0,2,0,1,0,2,2},
+                new[]{0,0,1,1,0,2,0,4,3},
+                new[]{0,0,0,1,0,1,0,0,3}
             };
-            g.Restart();
             for(int d=0;d<path.Length;d++){
                 var a=path[d];
-                Must(g.Send(a[0],a[1],a[2])&&g.Send(a[3],a[4],a[5]),"campaign land dispatch day "+d);
-                Must(g.Post(new LandPosting{Region=a[6],Person=a[7]}),"campaign district day "+d);
-                if(d==0)Must(g.LandTonight()[1]==1,"defended district cancels competing writ");
-                Must(g.Seal(a[8]),"campaign evening day "+d);
+                Must(g.S.D==d&&g.LandsUnlocked==(d>=6),"lands unlock exactly on turn seven");
+                if(d<6){
+                    Must(g.LandAt(d).All(x=>x==0)&&!g.LandActive(d)&&g.LandPressure(d)==-1&&
+                        !g.CanPost(a[2])&&!g.Post(new LandPosting{Person=a[2],Region=0}),"no early postings");
+                    g.S.Posting=new LandPosting{Person=a[2],Region=0};
+                    Must(!replay.Restore(g.S),"cannot inject a posting before turn seven");
+                    g.S.Posting=null;
+                }
+                Must(g.Send(a[0],a[1],a[2])&&g.Send(a[3],a[4],a[5]),"campaign land dispatch "+d);
+                if(d>=6){
+                    Must(!g.Post(new LandPosting{Person=a[2],Region=a[7]})&&
+                        !g.Post(new LandPosting{Person=a[8],Region=5}),"invalid district or busy messenger");
+                    Must(g.Post(new LandPosting{Region=a[7],Person=a[8]})&&!g.Free(a[8]),"campaign district "+d);
+                }
+                if(d==6){
+                    var preview=g.LandTonight();
+                    Must(g.LandAt(d).All(x=>x==0)&&preview[g.LandPressure(d)]==2,"posting blocks the rival writ");
+                    Must(g.Post(null)&&g.Free(a[8]),"recall frees messenger");
+                    Must(g.Post(new LandPosting{Region=a[7],Person=a[8]}),"dispatch again");
+                    var brief=g.Local(0);
+                    var writ=new Writ{Zone=0,Choice=0};
+                    int zone=g.RegionOf(brief.Town);
+                    Must(g.Accept(writ)&&g.LandTonight()[zone]==Math.Min(3,preview[zone]+1),"local writ enters the forecast");
+                    Must(g.Accept(null)&&replay.Restore(g.S)&&replay.S.Posting.Person==a[8]&&
+                        replay.LandTonight().SequenceEqual(preview),"unsealed posting restores");
+                }
+                if(d==7){
+                    var rite=new Order{ Kind=2 };
+                    Must(g.LandCover(2,rite)==-5&&g.LandCover(2,new Order())==0,"support covers a rite only");
+                }
+                var beforeSeal=g.LandTonight();
+                Must(g.Seal(a[6])&&g.S.Posting==null,"campaign seal "+d);
+                Must(g.LandAt(d+1).SequenceEqual(beforeSeal),"sealed control matches prediction");
+                Must(replay.Restore(g.S)&&g.LandAt(d+1).SequenceEqual(replay.LandAt(d+1)),"land records replay "+d);
                 g.S.Morning=false;
-                Must(replay.Restore(g.S)&&g.LandAt(d+1).SequenceEqual(replay.LandAt(d+1)),"land records replay day "+d);
             }
-            Must(g.S.End==Game.LandEnding&&g.S.Values[4]==0&&g.LandAt(7).Count(x=>x>=Game.LandHold)==Game.LandGoal,
-                "new ending is reachable without adding names");
+            Must(g.S.End==Game.LandEnding&&g.S.History.Count==Campaign.Turns&&g.S.Values[4]==0&&
+                g.LandAt(Campaign.Turns).Count(x=>x>=Game.LandHold)>=Game.LandGoal,
+                "territory victory on turn fourteen without adding names");
             Must(!Game.IsDefeat(g.S.End)&&Game.IsDefeat("late"),"ending is not a defeat");
             Must(g.Reason(new[]{0,50,50,0,0})=="crown","political defeat takes precedence");
             Must(g.Reason(new[]{50,50,50,0,33})=="rite","original rite takes precedence");
-            Console.WriteLine("OK: five districts, assign and recall, forecasts, local influence, ritual cover, replay and new ending.");
+            Console.WriteLine("OK: territories unlock at seven, forecasts, local influence, ritual cover, replay and turn-fourteen ending.");
         }
         static void WriteIcon(BitmapSource icon)
         {
@@ -351,6 +388,10 @@ namespace Oprich
         }
         public void DemoLands(bool capture)
         {
+            Snapshot(null);
+            Checks.Must(!zones.Any(z=>z.Id=="lands"),"locked board on first turn");
+            Do("lands");Checks.Must(screen=="","blocked land command");
+            S.D=Game.LandUnlock-1;
             Tap("lands");Tap("landzone:3");Tap("landpost:3");
             Checks.Must(screen=="lands"&&game.OnLandDuty(3)&&!game.Free(3)&&S.Plans.Count==0,"board sends a spare officer");
             if(capture)Snapshot("Lands",1366,768);
@@ -499,7 +540,7 @@ namespace Oprich
             Tap("survey");Tap("locate:0");Tap("close");Tap("close");
             Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4&&screen=="prologue","Restart");
             Tap("close");Checks.Must(screen==""&&S.Intro==0,"skip prologue");
-            Console.WriteLine("OK: native game controls, recall, court, six days, summoning, restart.");
+            Console.WriteLine("OK: native game controls, recall, court, fourteen turns, summoning, restart.");
         }
     }
 }

@@ -114,13 +114,13 @@ namespace Oprich
                     var job=game.At(ci);
                     tip=town.Name+" · "+game.PlaceName(j,S.D)+"\n"+game.See(ci).Name;
                     if(job!=null)tip+=" · "+game.Agent(job.Person).Name;
-                    else if(town.Far&&S.D<6)tip+=". Дальняя дорога займёт и завтрашний день.";
+                    else if(town.Far&&!game.FinalTurn)tip+=". Дальняя дорога займёт и следующий ход.";
                     msg=job!=null?game.Agent(job.Person).Name:S.Plans.Count<2?game.See(ci).Name:"Без приказа";
                 }else if(z>=0){
                     tip+="\n"+game.Local(z).Title+". Местное дело без посланника.";
                     msg=S.Writ!=null&&S.Writ.Zone==z?game.LocalPick().Mark:game.Local(z).Title;
                 }else if(details)msg=history.Caption;
-                if(history!=null)tip+="\nДень "+history.Day+" · "+history.Caption;
+                if(history!=null)tip+="\nХод "+history.Day+" · "+history.Caption;
                 if(game.LandActive(S.D))tip+="\n"+district;
                 int style=ci>=0?0:z>=0?z+1:history!=null?3+history.Kind:0;
                 if(chosen)msg="";
@@ -183,9 +183,9 @@ namespace Oprich
             double yy=Header+20;
             Poly(0x251d14,new Point(0,yy),new Point(211,yy),new Point(196,yy+32),new Point(211,yy+64),new Point(0,yy+64));
             Line(0,yy+3,204,yy+3,0xab844b);Line(0,yy+61,204,yy+61,0xab844b);
-            Icon("sun",20,yy+15,34);T("День "+(S.D+1)+" из "+game.Book.Days.Length,66,yy+7,22,Light);
-            T(CalendarDate.Month,67,yy+35,15,Gold,124,0,false,true);
-            zones.Add(new Hit(new Rect(0,yy,200,64),"",CalendarDate.Full+". Границы показаны условно."));
+            Icon("sun",20,yy+15,34);T("Ход "+(S.D+1)+" из "+game.Book.Days.Length,66,yy+7,22,Light);
+            T(CalendarDate.Range(S.D),67,yy+35,15,Gold,132,0,false,true);
+            zones.Add(new Hit(new Rect(0,yy,200,64),"",CalendarDate.Range(S.D)+" 1569 года. Один ход — две недели."));
             Compass(79,bottom-77);
             if(caseId>=0)return;
             string[] name={"＋","−","⌂"};
@@ -198,7 +198,13 @@ namespace Oprich
                 Add(id,24,y,38,38,helpText[j]);
             }
             double x=W-189;
-            Button("lands","Борьба за земли",x-308,yy,157,43,S.Posting!=null?1:0);
+            if(game.LandsUnlocked)Button("lands","Борьба за земли",x-308,yy,157,43,S.Posting!=null?1:0);
+            else{
+                Box(x-308,yy,157,43,0x211c16,246,2);
+                Frame(x-305,yy+3,151,37,Edge);
+                T("Земли · с "+Game.LandUnlock+"-го хода",x-306,yy+11,15,Muted,153,1);
+                zones.Add(new Hit(new Rect(x-308,yy,157,43),"","Борьба за земли откроется на седьмом ходу."));
+            }
             Box(x-143,yy,135,43,Hot("survey")?0x513922:0x221b13,246,2);
             Frame(x-140,yy+3,129,37,Edge);
             Icon("pin",x-129,yy+10,23,Gold);
@@ -208,7 +214,7 @@ namespace Oprich
             Frame(x+3,yy+3,160,37,Edge);
             Icon(traces?"pin":"book",x+13,yy+10,23,Gold);
             T(traces?"К делам":"Следы решений",x+42,yy+11,16,Light,115,1);
-            Add("traces",x,yy,166,43,traces?"Показать сегодняшние дела":"Показать все последствия и открыть записи городов");
+            Add("traces",x,yy,166,43,traces?"Показать текущие дела":"Показать все последствия и открыть записи городов");
             x=W-266;yy=bottom-124;
             Box(x+2,yy+4,243,103,Dark,112,3);Box(x,yy,243,103,0x291e13,246,2);
             Frame(x+3,yy+3,237,97,Edge);
@@ -230,7 +236,7 @@ namespace Oprich
                 T(game.LandName(j),x+41,y+4,15,Paper,93);
                 T(game.Book.Towns[j].Name,x+125,y+4,15,ready?Good:Gold,102,2,true);
                 if(ready)Icon("done",x+14,y+3,20,Dark);
-                Add(id,x+7,y,229,28,game.Local(z).Title+" · Одно местное распоряжение в день, без посланника.");
+                Add(id,x+7,y,229,28,game.Local(z).Title+" · Одно местное распоряжение за ход, без посланника.");
             }
         }
 

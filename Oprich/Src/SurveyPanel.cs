@@ -38,7 +38,7 @@ namespace Oprich
             T("ЗЕМЛИ",169,56,24,Ink,177,1,true);
             T("ЦАРСТВА",159,84,31,Ink,197,1,true);
             Line(172,128,343,128,Ink);
-            Etch(CalendarDate.Date,257,144,16,0,Ink);
+            Etch(CalendarDate.Range(S.D)+" 1569",257,144,16,0,Ink);
             var towns=game.Book.Towns;
             var latest=game.Marks().GroupBy(t=>t.Town).ToDictionary(a=>a.Key,a=>a.Last());
             var pins=towns.Select(t=>new Point(x0+t.X*kx,y0+t.Y*k)).ToArray();
@@ -58,7 +58,7 @@ namespace Oprich
                 double w=Measure(name,size,bold)+9,h=size+3;
                 string tip=town.Name+" · "+game.LandName(j);
                 if(latest.ContainsKey(j)){
-                    var t=latest[j];tip+="\nДень "+t.Day+" · "+t.Caption;
+                    var t=latest[j];tip+="\nХод "+t.Day+" · "+t.Caption;
                 }
                 if(S.End==""){
                     int i=Array.FindIndex(game.Day.Tasks,t=>t.Town==townId);

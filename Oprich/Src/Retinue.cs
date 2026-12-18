@@ -126,7 +126,7 @@ namespace Oprich
             Add("service",l+20,top+634,paper-40,45);
             if(ledger){PersonalLedger(a,right,y,span);return;}
 
-            Cap("День "+(S.D+1)+"   ·   Свободны "+ids.Count(game.Free)+" из "+ids.Count,right,y+29,span-48);
+            Cap("Ход "+(S.D+1)+"   ·   Свободны "+ids.Count(game.Free)+" из "+ids.Count,right,y+29,span-48);
             T("Опричники",right,y+55,33,Light);
             double ry=y+112,row=Math.Min(103,445.0/men.Length);
             foreach(int id in men){
@@ -139,7 +139,7 @@ namespace Oprich
                 Portrait(id,right+13,b-side/2,side);
                 double tx=right+side+29;
                 T(man.FullName,tx,b-27,20.5,pick?Gold:Light,r-tx-119);
-                string status=away!=null?away+"  ·  До утра":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
+                string status=away!=null?away+"  ·  Весь ход":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
                 T(status,tx,b+5,16,game.Free(id)?Good:Muted,r-tx-111,0,false,true);
                 Values(man.Bonus,r-124,b-9,110,true,16);
                 Add(cmd,right,ry,span,row);
@@ -159,7 +159,7 @@ namespace Oprich
 
         void PersonalLedger(Agent a,double x,double y,double w)
         {
-            Cap("В отряде с "+a.Day+"-го дня",x,y+29);
+            Cap("В отряде с "+a.Day+"-го хода",x,y+29);
             T("Послужной список",x,y+55,32,Light,w-34);
             Para(a.Service,x,y+107,w,18,Paper,55);
             double ry=y+182;
@@ -173,7 +173,7 @@ namespace Oprich
                 if(p==null)continue;
                 var order=game.Chosen(p,d);
                 Line(x,ry,x+w,ry,Edge);
-                T((pending?"В пути":"День "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
+                T((pending?"В пути":"Ход "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
                 Icon(Kinds[order.Kind],x,ry+34,19,order.Kind==2?Red:Gold);
                 T(order.Name,x+27,ry+32,17,Light,w-31);
                 Values(Game.Sum(order.Cost,a.Bonus),x+w-218,ry+9,218,true,15);
@@ -201,7 +201,7 @@ namespace Oprich
         {
             string travel=game.Away(a.Id);var current=game.Job(a.Id);
             if(travel!=null||current==null&&S.Plans.Count==2)
-                Button("close",travel!=null?"Вернётся к утру":"Обе печати заняты",right,by,span,55);
+                Button("close",travel!=null?"Вернётся на новом ходу":"Обе печати заняты",right,by,span,55);
             else Button("appoint",current==null?"Выбрать "+a.To:"Открыть поручение",right,by,span,55,1);
         }
     }

@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
 
 namespace Oprich
 {
@@ -27,6 +27,13 @@ namespace Oprich
         public const string Month="Январь";
         public const string Date=Month+" · "+Year;
         public const string Full=Date+" "+Era;
+        static readonly string[] Months={"янв.","фев.","мар.","апр.","мая","июня","июля","авг.","сент.","окт.","нояб.","дек."};
+        public static string Range(int turn)
+        {
+            var a=Game.TurnStart(turn);
+            var b=a.AddDays(Campaign.DaysPerTurn-1);
+            return a.Day+(a.Month==b.Month?"":" "+Months[a.Month])+"–"+b.Day+" "+Months[b.Month];
+        }
     }
 
     internal static class App
@@ -40,17 +47,17 @@ namespace Oprich
 #if VERIFY
                 return Checks.Run(args);
 #else
-                using(var guard=new Mutex(true,@"Local\OprichDesktop_1569",out acquired))
+                using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(File.Exists(path) && !Files.Load(game,path))
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
@@ -229,7 +236,7 @@ namespace Oprich
             traces=false;Show("");
             var p=game.Job(id);
             if(p!=null){ OpenCase(p.Case); return; }
-            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к утру.");return;}
+            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к следующему ходу.");return;}
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
             selected=(caseId<0&&selected==id)?-1:id;
@@ -290,7 +297,7 @@ namespace Oprich
                 case "traces":traces=!traces;if(traces){selected=-1;Home();}break;
                 case "survey":Show("survey");break;
                 case "lands":
-                    if(screen=="" && caseId<0){landZone=game.LandPressure(S.D);Show("lands");}
+                    if(screen=="" && caseId<0 && game.LandsUnlocked){landZone=game.LandPressure(S.D);Show("lands");}
                     break;
                 case "landzone":
                     if(screen=="lands"&&n>=0&&n<game.RegionCount)landZone=n;
@@ -309,7 +316,7 @@ namespace Oprich
                 case "local":activeZone=n;Show("local");break;
                 case "writ":
                     if(game.Accept(new Writ{Zone=activeZone,Choice=n})){
-                        Save();traces=false;Show("");Tell(game.LocalPick().Text+"   ·   До вечерней печати можно изменить.");
+                        Save();traces=false;Show("");Tell(game.LocalPick().Text+"   ·   До печати можно изменить.");
                     }
                     break;
                 case "unwrite":game.Accept(null);Save();Show("");break;

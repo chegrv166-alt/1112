@@ -105,6 +105,7 @@ namespace Oprich
     }
     public class Campaign
     {
+        public const int Turns = 14, DaysPerTurn = 14;
         public int Goal;
         public Chapter[] Prologue;
         public int[] Opening;
@@ -125,7 +126,8 @@ namespace Oprich
         public static Campaign Read()
         {
             var c=Files.Resource<Campaign>("Campaign.json");
-            if(c.Goal<1 || c.Prologue==null || c.Prologue.Length==0 ||
+            if(c.Goal<1 || c.Days==null || c.Days.Length!=Turns ||
+               c.Whispers==null || c.Whispers.Length!=Turns-1 || c.Whispers.Any(String.IsNullOrWhiteSpace) || c.Prologue==null || c.Prologue.Length==0 ||
                c.Prologue.Any(p=>p.Art<0 || p.Art>5 || String.IsNullOrWhiteSpace(p.Caption) ||
                    String.IsNullOrWhiteSpace(p.Title) || String.IsNullOrWhiteSpace(p.Text) || String.IsNullOrWhiteSpace(p.Last)))
                 throw new InvalidDataException("Проверьте главы пролога и цель обряда.");
@@ -143,7 +145,7 @@ namespace Oprich
             for(int d=0;d<c.Days.Length;d++){
                 var day=c.Days[d];
                 if(day.Tasks.Length!=3||String.IsNullOrWhiteSpace(day.Truth)||String.IsNullOrWhiteSpace(day.Answer))
-                    throw new InvalidDataException("Нет доклада за день "+(d+1));
+                    throw new InvalidDataException("Нет доклада за ход "+(d+1));
                 foreach(var t in day.Tasks){
                     if(t.Basis<1||t.Basis>=c.Origins.Length||t.Orders.Length<2||t.Orders.Length>5||
                        t.Orders.Any(o=>!c.Valid(o,d+1)) || t.Orders.All(o=>o.Agent.HasValue) ||
@@ -157,7 +159,7 @@ namespace Oprich
                 if(v.Day<1||v.Day>c.Days.Length||v.Index<0||v.Index>2||(v.Rite!=null&&
                    (!c.Valid(v.Rite,v.Day)||v.Rite.Kind!=2||!c.Days[v.Day-1].Tasks[v.Index].Orders.Any(o=>o.Id==v.Rite.Id&&o.Kind==2)))||
                    (a==null?String.IsNullOrEmpty(v.Flag):a.Length!=3||a[0]<1||a[0]>=v.Day||a[1]<0||a[1]>2||a[2]<-1||(a[2]>=0&&c.Days[a[0]-1].Tasks[a[1]].Recorded(a[2])==null)))
-                    throw new InvalidDataException("Неверная связь дел в день "+v.Day);
+                    throw new InvalidDataException("Неверная связь дел на ходу "+v.Day);
             }
             return c;
         }
@@ -196,6 +198,8 @@ namespace Oprich
         public readonly Campaign Book;
         public State S;
         readonly Dictionary<int, Agent> agents;
+        public static DateTime TurnStart(int turn) { return new DateTime(1569,1,1).AddDays(turn*Campaign.DaysPerTurn); }
+        public bool FinalTurn { get { return S.D == Book.Days.Length-1; } }
         public Day Day { get { return Book.Days[S.D]; } }
         public Game(Campaign book,bool withPrologue=false)
         {
@@ -369,8 +373,8 @@ namespace Oprich
             if (v[0] <= 0) return "crown";
             if (v[1] <= 0) return "church";
             if (v[2] <= 0) return Day.Front == "Крым" ? "south" : "west";
-            if (v[4] >= Book.Goal) return "rite";
-            if(S.D != Book.Days.Length-1)return "";
+            if(!FinalTurn)return "";
+            if(v[4] >= Book.Goal)return "rite";
             return (LandActive(S.D) || S.Posting!=null) && LandTonight().Count(x=>x>=LandHold)>=LandGoal ? LandEnding : "late";
         }
         public Forecast Preview(int index)

@@ -162,7 +162,7 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
+                string note=game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;
@@ -173,7 +173,7 @@ namespace Oprich
             Icon(ready?"moon":"seal",bx+15,by+17,26,accent);
             T(ready?"К докладу":"Поручения",bx+47,by+18,19,ready?Light:accent,102,0,true);
             T(S.Plans.Count+" / 2",bx+157,by+18,18,accent,39,1,true);
-            T(ready?"Сверить приказы":S.Plans.Count==1?"Осталась одна печать":"Две печати на день",bx,by+49,15,ready?Paper:Ink,207,1,true,true);
+            T(ready?"Сверить приказы":S.Plans.Count==1?"Осталась одна печать":"Две печати на ход",bx,by+49,15,ready?Paper:Ink,207,1,true,true);
             Add("summary",bx,by,207,87);
         }
         void Flip(string id,double x,double y,bool right)

@@ -61,10 +61,10 @@ namespace Oprich
                     Portrait(job.Person,dx,y+70,65);
                     Add("look:"+job.Person,dx,y+70,65,65,"Послужной список");
                     T(game.Agent(job.Person).FullName,dx+80,y+78,23,Light,cw-80);
-                    T(town.Far?"Дальний путь":"Вернётся к утру",dx+80,y+110,16,Muted);
+                    T(town.Far?"Дальний путь":"Вернётся на новом ходу",dx+80,y+110,16,Muted);
                     T(game.Chosen(job).Name,dx,y+158,21,Light,cw);
                     Values(game.Impact(job),dx,y+196,cw);
-                    Para("Приказ можно отменить до вечернего доклада.",dx,y+237,cw,17,Muted);
+                    Para("Приказ можно отменить до доклада царю.",dx,y+237,cw,17,Muted);
                     Button("undo:"+i,"Отозвать поручение",dx,y+290,cw,45,0,"back");
                 }
                 else
@@ -126,14 +126,14 @@ namespace Oprich
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
             T("Отправить "+a.To,bx+8,by+6,20,fg,242,1);
-            T(town.Far&&S.D<6?"Завтра будет в пути":"Вернётся к утру",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
+            T(town.Far&&!game.FinalTurn?"Пропустит следующий ход":"Вернётся на новом ходу",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
             Add("send",bx,by,258,60);
         }
         void Summary()
         {
             int count=S.Plans.Count;
             double w=648,h=count==2?649:589,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
-            Cover(x,y,w,h);Cap("День "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
+            Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
             double yy=y+113;
             foreach(var p in S.Plans)
@@ -204,12 +204,12 @@ namespace Oprich
             if(sealStart<0)IconButton("sound",S.Muted?"mute":"sound",x+w-103,y+10,S.Muted?"Включить звук":"Выключить звук");
             Pic("scene4",x+5,y+5,480,214);
             Wash(x+5,y+134,480,86,Dark,Dark,0,255);Line(split,y+5,split,y+h-5,Edge);
-            Cap("Вечер "+(S.D+1)+"   ·   Аудиенция",x+33,y+230);
+            Cap("Ход "+(S.D+1)+"   ·   Аудиенция",x+33,y+230);
             T("Иван IV",x+32,y+263,36);
             Para(game.CourtScene(),x+33,y+320,416,19,Paper,82);
             Line(x+33,y+420,split-34,y+420,Edge);
             Para("«"+game.Day.Speech+"»",x+33,y+443,416,25,Light,147);
-            Cap("К исходу дня   ·   с докладом",x+33,y+598);
+            Cap("К концу хода   ·   с докладом",x+33,y+598);
             Totals(x+17,y+638,451,f.Values,f.Delta);
             Cap("Государева грамота",l,y+27);T("Что доложить?",l,y+57,32);
             double yy=y+112;

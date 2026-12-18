@@ -10,11 +10,11 @@ namespace Oprich
 
     public partial class Game
     {
-        public const int LandGoal = 4, LandHold = 2;
+        public const int LandGoal = 4, LandHold = 2, LandUnlock = 7;
         public const string LandEnding = "closed-book";
         static readonly string[] Regions={"Московская земля","Северные земли","Западный рубеж","Восточные земли","Южный рубеж"};
         static readonly string[] Hubs={"Москва · Тверь · слобода","Новгород · Вологда · Устюг","Смоленск · Псков · Вязьма","Суздаль · Владимир · Нижний","Рязань · Тула · Коломна"};
-        static readonly int[] Contested={1,2,0,4,3,1,0};
+        static readonly int[] Contested={1,2,4,0,3,2,4,0};
         static readonly int[] TownRegions={
             0,1,3,3,2,4,4,1,0,2,3,1,2,3,3,3,1,4,0,0,3,1,
             2,0,0,0,1,1,1,1,1,3,1,3,0,3,2,1,4,4,2,4,3,1
@@ -23,15 +23,16 @@ namespace Oprich
         public string RegionName(int z) { return Regions[z]; }
         public string RegionHubs(int z) { return Hubs[z]; }
         public int RegionOf(int town) { return TownRegions[town]; }
-        public int LandPressure(int day) { return Contested[day % Contested.Length]; }
+        public bool LandsUnlocked { get { return S.D + 1 >= LandUnlock; } }
+        public int LandPressure(int day) { return day+1<LandUnlock ? -1 : Contested[day+1-LandUnlock]; }
         public bool LandActive(int day)
         {
-            return S.History.Take(day).Any(e=>e.Posting!=null);
+            return S.History.Take(day).Skip(LandUnlock-1).Any(e=>e.Posting!=null);
         }
         public bool OnLandDuty(int person) { return S.Posting!=null && S.Posting.Person==person; }
         public bool CanPost(int person)
         {
-            if(S.Intro!=0 || S.Morning || S.End!="" || Away(person)!=null || Job(person)!=null)return false;
+            if(!LandsUnlocked || S.Intro!=0 || S.Morning || S.End!="" || Away(person)!=null || Job(person)!=null)return false;
             var ready=Roster().Where(id=>Away(id)==null&&Job(id)==null).ToArray();
             return ready.Contains(person) && ready.Length-1>=2-S.Plans.Count;
         }
@@ -48,7 +49,7 @@ namespace Oprich
         {
             var control=new int[RegionCount];
             bool active=false;
-            for(int d=0;d<Math.Min(day,S.History.Count);d++){
+            for(int d=LandUnlock-1;d<Math.Min(day,S.History.Count);d++){
                 var e=S.History[d];
                 if(e.Posting!=null)active=true;
                 if(active) ApplyLands(control,d,e.Plans,e.Posting,e.Writ);
@@ -76,7 +77,7 @@ namespace Oprich
         public int[] LandTonight()
         {
             var result=LandAt(S.D);
-            if(LandActive(S.D) || S.Posting!=null)ApplyLands(result,S.D,S.Plans.ToArray(),S.Posting,S.Writ);
+            if(LandsUnlocked && (LandActive(S.D) || S.Posting!=null))ApplyLands(result,S.D,S.Plans.ToArray(),S.Posting,S.Writ);
             return result;
         }
         public int LandCover(int index,Order order,int day=-1)
