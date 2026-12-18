@@ -13,12 +13,29 @@ using System.Reflection;
 using System.Threading;
 
 [assembly: AssemblyTitle("Опричь")]
-[assembly: AssemblyDescription("Зима 1569 года")]
+[assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
 
 namespace Oprich
 {
+    // January precedes the September new year of the Byzantine era.
+    internal static class CalendarDate
+    {
+        public const string Year="Лето 7077";
+        public const string Era="от сотворения мира";
+        public const string Month="Январь";
+        public const string Date=Month+" · "+Year;
+        public const string Full=Date+" "+Era;
+        static readonly string[] Months={"янв.","фев.","мар.","апр.","мая","июня","июля","авг.","сент.","окт.","нояб.","дек."};
+        public static string Range(int turn)
+        {
+            var a=Game.TurnStart(turn);
+            var b=a.AddDays(Campaign.DaysPerTurn-1);
+            return a.Day+(a.Month==b.Month?"":" "+Months[a.Month])+"–"+b.Day+" "+Months[b.Month];
+        }
+    }
+
     internal static class App
     {
         [STAThread]
@@ -30,22 +47,22 @@ namespace Oprich
 #if VERIFY
                 return Checks.Run(args);
 #else
-                using(var guard=new Mutex(true,@"Local\OprichDesktop_1569",out acquired))
+                using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save.json");
-                    var game=new Game(Campaign.Read());
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns.json");
+                    var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(File.Exists(path) && !Files.Load(game,path))
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
                     var window=new Window{
-                        Title="Опричь   ·   Зима 1569 года",Icon=board.Mark(64),Content=board,Background=Brushes.Black,
+                        Title="Опричь   ·   "+CalendarDate.Full,Icon=board.Mark(64),Content=board,Background=Brushes.Black,
                         MinWidth=Math.Min(900,work.Width),MinHeight=Math.Min(590,work.Height),
                         Width=Math.Min(1480,work.Width*.96),Height=Math.Min(960,work.Height*.95),
                         WindowStartupLocation=WindowStartupLocation.CenterScreen
@@ -133,7 +150,8 @@ namespace Oprich
             game=model;savePath=path;Focusable=true;FocusVisualStyle=null;
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             LoadArt();
-            screen=S.End!=""?"end":S.Morning?"night":"";
+            screen=S.Intro>0?"prologue":S.End!=""?"end":S.Morning?"night":"";
+            if(S.Intro>0)page=S.Intro-1;
             timer.Interval=TimeSpan.FromMilliseconds(20);
             timer.Tick+=delegate{Tick();};
         }
@@ -162,13 +180,29 @@ namespace Oprich
             caseId=-1;selected=-1;action=0;
         }
         void Show(string name){screen=name;page=0;warning=false;keyFocus="";help="";tipOn=false;over="";InvalidateVisual();}
+        void TurnPrologue(int step)
+        {
+            if(screen!="prologue" || page+step<0)return;
+            if(page+step>=game.Book.Prologue.Length){Dismiss();return;}
+            page+=step;
+            if(S.Intro>0){S.Intro=page+1;Save();}
+            keyFocus=help=over="";tipOn=false;
+            InvalidateVisual();
+        }
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="prologue"){
+                if(S.Intro>0){S.Intro=0;Save();Show("");}
+                else Show("menu");
+                return;
+            }
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
+            if(screen=="horseshoe"){Show("night");return;}
             if(screen=="night")
             {
+                if(game.PendingHorseshoe){Show("horseshoe");return;}
                 S.Morning=false;Save();
                 foreach(int id in game.Newcomers())Reveal(id);
             }
@@ -189,7 +223,7 @@ namespace Oprich
             var p=game.At(i);
             if(p!=null){selected=p.Person;action=p.Action;}
             else {
-                action=0;
+                action=game.See(i).Orders.First(o=>!o.Agent.HasValue).Id;
                 if(S.Plans.Count==2)selected=-1;
                 else if(game.Free(who))selected=who;
                 else if(!game.Free(selected))selected=game.Roster().Where(game.Free).DefaultIfEmpty(-1).First();
@@ -202,10 +236,17 @@ namespace Oprich
             traces=false;Show("");
             var p=game.Job(id);
             if(p!=null){ OpenCase(p.Case); return; }
-            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к утру.");return;}
+            if(game.Away(id)!=null){Tell(game.Agent(id).Name+" вернётся к следующему ходу.");return;}
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
             selected=(caseId<0&&selected==id)?-1:id;
+            if(caseId>=0){
+                var task=game.See(caseId);
+                if(!task.Find(action).Allows(id)){
+                    action=task.Orders.First(o=>!o.Agent.HasValue).Id;
+                    Tell("Личный приказ снят. Выбери поручение для нового посланника.");
+                }
+            }
             Reveal(id);
             if(caseId<0&&selected>=0)Tell(game.Agent(id).Name+"   ·   Выбери дело на карте");
         }
@@ -241,23 +282,55 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "horseshoe":
+                    if(screen=="horseshoe" && game.ChooseHorseshoe(n)){
+                        Save();Show("night");Dismiss();
+                    }
+                    break;
+                case "prologue":Show("prologue");break;
+                case "next":TurnPrologue(1);break;
+                case "back":TurnPrologue(-1);break;
                 case "case":OpenCase(n);break;
                 case "zoom":
                     if(n==2)Home();else Magnify(n==0?1.24:1/1.24,new Point(W*.5,MidY));
                     break;
                 case "traces":traces=!traces;if(traces){selected=-1;Home();}break;
                 case "survey":Show("survey");break;
+                case "lands":
+                    if(screen=="" && caseId<0 && game.LandsUnlocked){landZone=game.LandPressure(S.D);Show("lands");}
+                    break;
+                case "landzone":
+                    if(screen=="lands"&&n>=0&&n<game.RegionCount)landZone=n;
+                    break;
+                case "landpost":
+                    if(screen=="lands"&&game.Post(new LandPosting{Region=landZone,Person=n})){
+                        if(selected==n)selected=-1;
+                        Save();
+                    }
+                    break;
+                case "landcancel":
+                    if(screen=="lands"&&game.Post(null))Save();
+                    break;
                 case "locate":Locate(n);break;
                 case "town":activeTown=n;Show("town");break;
                 case "local":activeZone=n;Show("local");break;
                 case "writ":
                     if(game.Accept(new Writ{Zone=activeZone,Choice=n})){
-                        Save();traces=false;Show("");Tell(game.LocalPick().Text+"   ·   До вечерней печати можно изменить.");
+                        Save();traces=false;Show("");Tell(game.LocalPick().Text+"   ·   До печати можно изменить.");
                     }
                     break;
                 case "unwrite":game.Accept(null);Save();Show("");break;
                 case "person":Choose(n);break;
-                case "order":action=n;break;
+                case "order":
+                    if(caseId<0 || game.At(caseId)!=null || S.Plans.Count==2)break;
+                    var order=game.See(caseId).Find(n);
+                    if(order==null)break;
+                    if(order.Agent.HasValue){
+                        if(!game.Free(order.Agent.Value))break;
+                        selected=order.Agent.Value;
+                        Reveal(selected);
+                    }
+                    action=n;break;
                 case "send":
                     if(game.Send(caseId,action,selected)){
                         string t=game.Agent(selected).Name+"   ·   "+game.Town(caseId).Name+"   ·   Поручение принято";
@@ -266,7 +339,11 @@ namespace Oprich
                     } break;
                 case "undo":
                     var p=game.At(n);
-                    if(p!=null){S.Plans.Remove(p);OpenCase(n,p.Person);action=p.Action;Save();}
+                    if(p!=null){
+                        S.Plans.Remove(p);OpenCase(n,p.Person);
+                        if(game.See(n).Find(p.Action)!=null)action=p.Action;
+                        Save();
+                    }
                     break;
                 case "summary":case "menu":case "vow":case "restart":Show(parts[0]);break;
                 case "company":OpenRoll();break;
@@ -281,10 +358,10 @@ namespace Oprich
                 case "say":report=n;warning=false;break;
                 case "stamp":
                     var f=game.Preview(report);
-                    if(!warning&&f.End!=""&&f.End!="rite"){warning=true;break;}
+                    if(!warning&&Game.IsDefeat(f.End)){warning=true;break;}
                     sealStart=Now;pressedSeal=false;timer.Start();break;
                 case "summon":if(game.Summon()){Save();Show("end");}break;
-                case "reset":game.Restart();ClearCase();traces=false;Home();first=0;Save();Show("");break;
+                case "reset":game.Restart(true);ClearCase();traces=false;Home();first=0;Save();Show("prologue");break;
                 case "page":page=n;if(screen=="company")inspected=game.Roster()[page*RollSize];break;
                 case "scroll":Scroll(n);break;
                 case "sound":S.Muted=!S.Muted;Save();break;
@@ -342,7 +419,7 @@ namespace Oprich
             Focus();keyFocus="";tipOn=false;help="";
             origin=Local(e.GetPosition(this));var zone=Find(origin);down=zone==null?"":zone.Id;
             if(down.StartsWith("person:")&&screen=="")dragWho=Int32.Parse(down.Split(':')[1]);
-            canPan=OverField(origin)&&caseId<0&&screen==""&&!down.StartsWith("zoom")&&down!="traces";
+            canPan=OverField(origin)&&caseId<0&&screen==""&&!down.StartsWith("zoom")&&down!="traces"&&down!="lands";
             panX=mapX;panY=mapY;
             CaptureMouse();InvalidateVisual();
         }
@@ -385,7 +462,14 @@ namespace Oprich
             if(k==Key.F11){Fullscreen();return;}
             if(screen==""&&caseId<0&&k==Key.Home){Home();InvalidateVisual();return;}
             if(k==Key.F1&&screen==""){Do("rules");return;}
-            if(k==Key.Enter||k==Key.Space){if(!e.IsRepeat)Do(keyFocus);return;}
+            if(screen=="prologue"&&(k==Key.Left||k==Key.Right)){
+                if(!e.IsRepeat)TurnPrologue(k==Key.Right?1:-1);
+                return;
+            }
+            if(k==Key.Enter||k==Key.Space){
+                if(!e.IsRepeat)Do(screen=="prologue"&&keyFocus==""?"next":keyFocus);
+                return;
+            }
             if(k==Key.Left||k==Key.Right)
             {
                 int step=k==Key.Right?1:-1;

@@ -15,7 +15,15 @@ namespace Oprich
         public static void Must(bool value,string label){if(!value)throw new InvalidOperationException(label);}
         public static readonly int[][] Victory={
             new[]{0,0,3,1,2,1,2},new[]{0,2,2,1,0,0,3},new[]{0,1,2,1,2,3,0},
-            new[]{0,0,1,1,2,0,2},new[]{1,2,2,2,0,3,3},new[]{0,2,1,2,0,3,2}
+            new[]{0,0,1,1,2,0,2},new[]{1,2,2,2,0,3,3},new[]{0,2,1,2,0,3,2},
+new[]{0,1,2,2,0,5,0},
+new[]{0,1,2,1,1,5,0},
+new[]{0,1,3,1,0,4,0},
+new[]{0,1,2,1,0,4,0},
+new[]{0,0,2,1,1,3,1},
+new[]{0,0,1,2,0,2,0},
+new[]{0,0,2,1,0,5,0},
+new[]{1,1,1,2,0,2,0}
         };
         static void Reference(Campaign c)
         {
@@ -26,12 +34,14 @@ namespace Oprich
             for(int p=0;p<3;p++)for(int q=0;q<3;q++)
             {
                 game.Restart();game.S.D=d;
-                Must(game.Send(a,p,(d+p)%4)&&game.Send(b,q,(d+p+1)%4),"first orders");
+                Must(game.Replay(new Plan{Case=a,Action=p,Person=(d+p)%4}) &&
+                     game.Replay(new Plan{Case=b,Action=q,Person=(d+p+1)%4}),"original orders");
                 foreach(var start in new[]{new[]{1,1,1,0,0},new[]{100,99,100,99,29},new[]{46,38,77,83,32}}){
                     game.S.Values=start;
                     for(int i=0;i<game.Reports().Count;i++){
                         var f=game.Preview(i);count++;
-                        stream.Append(String.Join(",",f.Before)+"|"+String.Join(",",f.Report.Change)+"|"+String.Join(",",f.Values)+"|"+f.End+"\n");
+                        string oldEnd=Game.IsDefeat(f.End)?f.End:f.Values[4]>=c.Goal?"rite":d==6?"late":"";
+                        stream.Append(String.Join(",",f.Before)+"|"+String.Join(",",f.Report.Change)+"|"+String.Join(",",f.Values)+"|"+oldEnd+"\n");
                     }
                 }
             }
@@ -44,24 +54,81 @@ namespace Oprich
         static void Cases(Campaign c)
         {
             var game=new Game(c);
-            var orders=c.Days.SelectMany(d=>d.Tasks).SelectMany(t=>t.Orders).ToArray();
-            Must(orders.Length==63 && c.Gazette.Duties.Sum(row=>row.Length)==14,"week of cases");
-            Must(orders.Select(o=>o.Report).Distinct().Count()==63 && orders.Select(o=>o.Reply).Distinct().Count()==63,"unique testimony");
-            for(int d=0;d<c.Days.Length;d++)for(int i=0;i<3;i++)for(int a=0;a<3;a++){
+            var tasks=c.Days.SelectMany(d=>d.Tasks).ToArray();
+            var orders=tasks.SelectMany(t=>t.Orders).ToArray();
+            Must(tasks.Select(t=>t.Orders.Length).Distinct().OrderBy(x=>x).SequenceEqual(new[]{2,3,4,5}) &&
+                 tasks.Length==42 && c.Gazette.Duties.Sum(row=>row.Length)==28 &&
+                 tasks.Select(t=>t.Name).Distinct().Count()==42 &&
+                 c.Gazette.Duties.SelectMany(row=>row).Select(h=>h.Title).Distinct().Count()==28,"varied cases");
+            Must(c.Agents.All(a=>orders.Any(o=>o.Agent==a.Id)),"each agent has a personal order");
+            Must(orders.Select(o=>o.Report).Distinct().Count()==orders.Length &&
+                 orders.Select(o=>o.Reply).Distinct().Count()==orders.Length,"unique testimony");
+            for(int d=0;d<c.Days.Length;d++)for(int i=0;i<3;i++){
+                var task=c.Days[d].Tasks[i];
                 game.Restart();game.S.D=d;
-                Must(game.Send(i,a,0),"dispatch");
-                var order=game.See(i).Orders[a];var report=game.Reports()[0];
-                Must(report.Text==order.Report&&report.Reply==order.Reply,"order at audience");
+                Must(!game.Send(i,-1,0)&&!game.Send(i,999,0),"unknown action");
+                if(task.Legacy!=null)Must(!game.Send(i,task.Legacy.Id,0),"withdrawn action");
+                foreach(var order in task.Orders){
+                    game.Restart();game.S.D=d;
+                    int who=order.Agent??0;
+                    if(order.Agent.HasValue){
+                        int other=game.Roster().First(x=>x!=who);
+                        Must(!game.Send(i,order.Id,other)&&!game.Replay(new Plan{Case=i,Action=order.Id,Person=other})
+                             &&game.S.Plans.Count==0,"only the named agent");
+                    }
+                    Must(game.Send(i,order.Id,who),"dispatch "+order.Name);
+                    var report=game.Reports()[0];
+                    Must(report.Text==order.Report&&report.Reply==order.Reply,"order at audience");
+                    Must(game.Impact(game.At(i)).SequenceEqual(Game.Sum(order.Cost,game.Agent(who).Bonus)),"agent counted once");
+                }
             }
+            Console.WriteLine("OK: {0} active orders, {1} personal.",orders.Length,orders.Count(o=>o.Agent.HasValue));
             foreach(var v in c.Alternatives.Where(x=>x.After!=null)){
                 game.Restart();game.S.D=v.Day-1;
                 for(int d=0;d<game.S.D;d++)game.S.History.Add(new Entry{Plans=new Plan[0]});
                 var a=v.After;var cause=game.S.History[a[0]-1];
-                for(int choice=0;choice<=3;choice++){
-                    cause.Plans=choice==3?new Plan[0]:new[]{new Plan{Case=a[1],Action=choice}};
+                foreach(int choice in c.Days[a[0]-1].Tasks[a[1]].Orders.Select(o=>o.Id).Concat(new[]{-1})){
+                    cause.Plans=choice<0?new Plan[0]:new[]{new Plan{Case=a[1],Action=choice}};
                     Must((game.See(v.Index).Text==v.Text)==(a[2]==choice),"prior order changes petition");
                 }
             }
+            game.Restart();
+            Must(game.Send(0,3,3)&&game.Send(1,2,1)&&game.Seal(0),"personal order signed");
+            var resumed=new Game(c);
+            Must(resumed.Restore(game.S)&&resumed.Flag("remount",1),"personal rescue persists");
+            var mark=resumed.Marks().First();
+            Must(mark.Kind==0&&mark.Caption==tasks[0].Find(3).Mark&&mark.Caption!=tasks[0].OmitMark,"personal city trace");
+            game.Restart();
+            Must(game.Replay(new Plan{Case=2,Action=2,Person=0})&&resumed.Restore(game.S),"old pending order");
+            Must(resumed.Send(0,0,3)&&resumed.Seal(0)&&game.Restore(resumed.S),"old order through court");
+            Must(game.Marks().ElementAt(2).Caption==tasks[2].Legacy.Mark,"old trace");
+            for(int i=0;i<3;i++){
+                Must(game.Grade(i,24)==0&&game.Grade(i,25)==1&&game.Grade(i,50)==2&&game.Grade(i,75)==3,"standing");
+            }
+            Must(game.Grade(3,100)==0&&game.Grade(3,0)==3&&Game.Direction(3,5)<0&&Game.Direction(3,-1)>0,"secrecy");
+            var intro=new Game(c,true);
+            Must(intro.S.Intro==1 && !intro.Send(0,0,0) && !intro.Accept(new Writ()),"orders wait for the prologue");
+            intro.S.Intro=2;
+            string introPath=Path.GetFullPath("obj/check-intro.json");
+            Files.Save(intro.S,introPath);
+            Must(Files.Load(resumed,introPath)&&resumed.S.Intro==2,"resume prologue");
+            intro.S.Intro=c.Prologue.Length+1;
+            Must(!resumed.Restore(intro.S),"unknown prologue page");
+            game.Restart();
+            Must(resumed.Restore(game.S)&&resumed.S.Intro==0&&resumed.VictimsLeft==c.Goal,"resume on map");
+            Must(game.Send(0,2,0)&&game.PendingVictims==5&&game.VictimsLeft==c.Goal,"pending victims");
+            game.S.Intro=1;
+            Must(!resumed.Restore(game.S),"intro cannot cover a pending order");
+            game.S.Intro=0;
+            game.S.Plans.Clear();
+            Must(game.PendingVictims==0,"cancel pending victims");
+            game.S.D=2;
+            Must(game.Accept(new Writ{Zone=0,Choice=1})&&game.PendingVictims==1,"local victim");
+            Must(game.Send(0,2,0)&&game.PendingVictims==6,"combined victims");
+            Must(game.Accept(null)&&game.PendingVictims==5,"cancel local victim");
+            game.S.Values[4]=c.Goal+1;
+            Must(game.VictimsLeft==0,"no negative remainder");
+            Console.WriteLine("OK: prologue saves, pending and confirmed sacrifices.");
         }
         static void Play(Campaign c)
         {
@@ -73,6 +140,9 @@ namespace Oprich
                 Must(game.Send(r[0],r[1],r[2]),"send A");Must(!game.Send(r[3],r[4],r[2]),"reuse forbidden");
                 Must(game.Send(r[3],r[4],r[5]),"send B");var f=game.Preview(r[6]);
                 Must(game.Seal(r[6])&&!game.Seal(r[6]),"seal exactly once");
+                if(game.S.History.Count<Victory.Length)Must(game.S.End==""&&!game.Summon()
+                    &&game.S.D==game.S.History.Count,"no successful early ending");
+                if(game.S.History.Count==6)Must(game.S.Values[4]==33,"book ready before the final turn");
                 Must(f.Values.SequenceEqual(game.S.Values),"signed limits");
                 Files.Save(game.S,save);
                 var resumed=new Game(c);Must(Files.Load(resumed,save)&&resumed.S.Hand.First()==2,"replay");
@@ -80,7 +150,10 @@ namespace Oprich
                 if(game.S.D==2)Must(game.Away(1)!=null&&game.Newcomers().SequenceEqual(new[]{4})&&game.See(0).Text.Contains("конюх служит"),"groom in service");
                 if(game.S.D==4)Must(game.Newcomers().SequenceEqual(new[]{5})&&game.See(0).Text.Contains("присягали Грязному"),"forced testimony");
             }
-            Must(game.S.End=="rite"&&game.S.Values[4]==33&&game.Summon()&&!game.Summon(),"winning route");
+            Must(game.S.History.Count==Campaign.Turns&&game.S.End=="rite"&&game.S.Values[4]>=33
+                &&game.Summon()&&!game.Summon(),"winning route on the final turn");
+            Must(Game.TurnStart(0)==new DateTime(1569,1,1)&&Game.TurnStart(6)==new DateTime(1569,3,26)&&
+                Game.TurnStart(13).AddDays(13)==new DateTime(1569,7,15),"calendar is fourteen fortnights");
             Must(Files.Load(new Game(c),save+".bak"),"backup");
             string legacy=File.ReadAllText(save).Replace(",\"Writ\":null","");
             Must(!legacy.Contains("\"Writ\""),"old save fixture");
@@ -90,7 +163,7 @@ namespace Oprich
             Must(game.Reason(new[]{0,1,1,0,33})=="crown","dismissal");
             Must(game.Reason(new[]{1,0,1,0,33})=="church","church");
             Must(game.Reason(new[]{1,1,0,0,33})=="west","war");game.S.D=1;
-            Must(game.Reason(new[]{1,1,0,0,33})=="south","south");game.S.D=6;
+            Must(game.Reason(new[]{1,1,0,0,33})=="south","south");game.S.D=Campaign.Turns-1;
             Must(game.Reason(new[]{1,1,1,0,32})=="late","time");
             Console.WriteLine("OK: travel, newcomers, saves, branching, victory and all defeats.");
         }
@@ -147,6 +220,110 @@ namespace Oprich
             }
             Console.WriteLine("OK: {0} settlements, district boundaries, choices, echoes, history and replay.",c.Towns.Length);
         }
+        internal static Game FirstNight(Campaign c,int action,int report)
+        {
+            var game=new Game(c);
+            Must(game.Send(0,action,3)&&game.Send(1,0,2)&&game.Seal(report),"first night path");
+            return game;
+        }
+        static void Horseshoe(Campaign c)
+        {
+            Must(!FirstNight(c,0,0).PendingHorseshoe,"ordinary order has no visitor");
+            var texts=new HashSet<string>();
+            foreach(int action in new[]{3,2})foreach(int choice in new[]{1,2,3})
+            {
+                var game=FirstNight(c,action,choice%2);
+                var resumed=new Game(c);
+                var standings=(int[])game.S.Values.Clone();
+                Must(game.PendingHorseshoe&&game.HorseshoeRoute==(action==3?1:2),"visitor follows sealed order");
+                Must(!game.ChooseHorseshoe(0)&&!game.ChooseHorseshoe(4),"reject invalid visitor choice");
+                Must(resumed.Restore(game.S)&&resumed.PendingHorseshoe,"restore pending visit");
+                Must(resumed.ChooseHorseshoe(choice)&&!resumed.ChooseHorseshoe(choice)&&!resumed.PendingHorseshoe,"one reply only");
+                using(var data=new MemoryStream()){
+                    new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(State)).WriteObject(data,resumed.S);
+                    data.Position=0;
+                    Must(game.Restore(Files.Read<State>(data))&&game.S.Horseshoe==choice,"choice survives real serialization");
+                }
+                Must(game.S.Values.SequenceEqual(standings)&&game.S.Plans.Count==0,"visitor spends no seal and changes no standings");
+                Must((game.CourtScene()==c.Horseshoe.Court)==(choice==2),"shoe reaches next audience only if taken");
+                game.S.Morning=false;
+                Must(game.Send(0,0,0)&&game.Send(1,0,3)&&game.Seal(1)&&game.S.D==2&&game.S.End=="","visit leads to day three");
+                var original=game.Book.Days[2].Tasks[0];
+                var caseNow=game.See(0);
+                Must(caseNow.Orders.SequenceEqual(original.Orders)&&texts.Add(caseNow.Text),"each path has distinct testimony, same orders");
+                Must(resumed.Restore(game.S)&&resumed.See(0).Text==caseNow.Text,"testimony survives replay");
+            }
+            var invalid=FirstNight(c,0,0);
+            invalid.S.Horseshoe=1;
+            Must(!new Game(c).Restore(invalid.S),"no visitor choice without eligible order");
+            Console.WriteLine("OK: six Horseshoe paths, day three, night saves, no extra seal or balancing change.");
+        }
+        static void Lands(Campaign c)
+        {
+            var g=new Game(c);
+            var replay=new Game(c);
+            var path=new[]{
+                new[]{0,1,0,2,0,3,0},
+                new[]{0,0,0,1,0,3,3},
+                new[]{0,0,2,1,0,4,1},
+                new[]{0,0,2,1,1,3,1},
+                new[]{0,0,0,2,0,5,3},
+                new[]{1,1,2,2,0,5,0},
+                new[]{0,0,2,1,0,5,0,1,0},
+                new[]{0,0,3,2,0,4,0,2,0},
+                new[]{1,0,3,2,0,4,0,4,0},
+                new[]{1,0,1,2,0,4,1,3,0},
+                new[]{0,0,3,1,1,4,1,3,0},
+                new[]{0,0,0,2,0,1,0,2,2},
+                new[]{0,0,1,1,0,2,0,4,3},
+                new[]{0,0,0,1,0,1,0,0,3}
+            };
+            for(int d=0;d<path.Length;d++){
+                var a=path[d];
+                Must(g.S.D==d&&g.LandsUnlocked==(d>=6),"lands unlock exactly on turn seven");
+                if(d<6){
+                    Must(g.LandAt(d).All(x=>x==0)&&!g.LandActive(d)&&g.LandPressure(d)==-1&&
+                        !g.CanPost(a[2])&&!g.Post(new LandPosting{Person=a[2],Region=0}),"no early postings");
+                    g.S.Posting=new LandPosting{Person=a[2],Region=0};
+                    Must(!replay.Restore(g.S),"cannot inject a posting before turn seven");
+                    g.S.Posting=null;
+                }
+                Must(g.Send(a[0],a[1],a[2])&&g.Send(a[3],a[4],a[5]),"campaign land dispatch "+d);
+                if(d>=6){
+                    Must(!g.Post(new LandPosting{Person=a[2],Region=a[7]})&&
+                        !g.Post(new LandPosting{Person=a[8],Region=5}),"invalid district or busy messenger");
+                    Must(g.Post(new LandPosting{Region=a[7],Person=a[8]})&&!g.Free(a[8]),"campaign district "+d);
+                }
+                if(d==6){
+                    var preview=g.LandTonight();
+                    Must(g.LandAt(d).All(x=>x==0)&&preview[g.LandPressure(d)]==2,"posting blocks the rival writ");
+                    Must(g.Post(null)&&g.Free(a[8]),"recall frees messenger");
+                    Must(g.Post(new LandPosting{Region=a[7],Person=a[8]}),"dispatch again");
+                    var brief=g.Local(0);
+                    var writ=new Writ{Zone=0,Choice=0};
+                    int zone=g.RegionOf(brief.Town);
+                    Must(g.Accept(writ)&&g.LandTonight()[zone]==Math.Min(3,preview[zone]+1),"local writ enters the forecast");
+                    Must(g.Accept(null)&&replay.Restore(g.S)&&replay.S.Posting.Person==a[8]&&
+                        replay.LandTonight().SequenceEqual(preview),"unsealed posting restores");
+                }
+                if(d==7){
+                    var rite=new Order{ Kind=2 };
+                    Must(g.LandCover(2,rite)==-5&&g.LandCover(2,new Order())==0,"support covers a rite only");
+                }
+                var beforeSeal=g.LandTonight();
+                Must(g.Seal(a[6])&&g.S.Posting==null,"campaign seal "+d);
+                Must(g.LandAt(d+1).SequenceEqual(beforeSeal),"sealed control matches prediction");
+                Must(replay.Restore(g.S)&&g.LandAt(d+1).SequenceEqual(replay.LandAt(d+1)),"land records replay "+d);
+                g.S.Morning=false;
+            }
+            Must(g.S.End==Game.LandEnding&&g.S.History.Count==Campaign.Turns&&g.S.Values[4]==0&&
+                g.LandAt(Campaign.Turns).Count(x=>x>=Game.LandHold)>=Game.LandGoal,
+                "territory victory on turn fourteen without adding names");
+            Must(!Game.IsDefeat(g.S.End)&&Game.IsDefeat("late"),"ending is not a defeat");
+            Must(g.Reason(new[]{0,50,50,0,0})=="crown","political defeat takes precedence");
+            Must(g.Reason(new[]{50,50,50,0,33})=="rite","original rite takes precedence");
+            Console.WriteLine("OK: territories unlock at seven, forecasts, local influence, ritual cover, replay and turn-fourteen ending.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -158,9 +335,11 @@ namespace Oprich
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);
-            var view=new Board(new Game(c),null);WriteIcon(view.Mark(256));
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);
+            var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
+            new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
             return 0;
         }
     }
@@ -177,6 +356,27 @@ namespace Oprich
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
             using(var f=File.Create("obj/"+name+".png"))png.Save(f);
         }
+        // With four portraits the centre of the hand is a gap through to the map.
+        void CheckDeck()
+        {
+            var overlay=new DrawingVisual();
+            using(var dc=overlay.RenderOpen()){
+                g=dc;
+                dc.PushTransform(new TranslateTransform(1-W/2,1-H+Tray/2));
+                Deck();
+                dc.Pop();
+            }
+            var sample=new RenderTargetBitmap(2,2,96,96,PixelFormats.Pbgra32);
+            sample.Render(overlay);
+            var pixels=new int[4];
+            sample.CopyPixels(pixels,8,0);
+            Checks.Must(pixels.All(p=>p==0),"transparent gap between portraits");
+            foreach(double factor in new[]{.48,1,3.4}){
+                zoom=factor;mapY=South;LimitView();
+                Checks.Must(MidY+(PaperSouth-mapY)*YUnit>=H-.01,"parchment covers the hand");
+            }
+            Home();
+        }
         void Tap(string id)
         {
             Snapshot(null);
@@ -186,6 +386,31 @@ namespace Oprich
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
         }
+        public void DemoLands(bool capture)
+        {
+            Snapshot(null);
+            Checks.Must(!zones.Any(z=>z.Id=="lands"),"locked board on first turn");
+            Do("lands");Checks.Must(screen=="","blocked land command");
+            S.D=Game.LandUnlock-1;
+            Tap("lands");Tap("landzone:3");Tap("landpost:3");
+            Checks.Must(screen=="lands"&&game.OnLandDuty(3)&&!game.Free(3)&&S.Plans.Count==0,"board sends a spare officer");
+            if(capture)Snapshot("Lands",1366,768);
+            Tap("landcancel");
+            Checks.Must(game.Free(3),"board can recall");
+            Tap("close");
+            Checks.Must(screen=="","back to campaign map");
+        }
+        public void DemoHorseshoe(bool capture)
+        {
+            Tap("close");
+            Checks.Must(screen=="horseshoe"&&game.PendingHorseshoe,"night reaches visitor");
+            if(capture)Snapshot("Horseshoe",1366,768);
+            Tap("close");
+            Checks.Must(screen=="night"&&game.PendingHorseshoe,"back does not resolve visitor");
+            Tap("close");Tap("horseshoe:2");
+            Checks.Must(screen==""&&!S.Morning&&S.Horseshoe==2&&S.Plans.Count==0,
+                "visitor choice returns to the morning map");
+        }
         public void Demo(bool capture)
         {
             var cast=game.Book.Agents;
@@ -193,7 +418,17 @@ namespace Oprich
                 cast.Where(a=>!String.IsNullOrEmpty(a.Portrait)).GroupBy(a=>a.Portrait+":"+a.Frame).All(g=>g.Count()==1)&&
                 cast.All(a=>String.IsNullOrEmpty(a.Portrait)||images.ContainsKey("face"+a.Id)),"independent portrait prints");
             Checks.Must(cast.SelectMany(a=>a.Voice).Distinct().Count()==cast.Length*3,"unique voices");
+            Checks.Must(screen=="prologue"&&S.Intro==1,"first start");
+            if(capture)Snapshot("Prologue",1366,768);
+            Tap("next");Tap("back");
+            for(int j=0;j<game.Book.Prologue.Length;j++){
+                Checks.Must(S.Intro==j+1&&page==j,"prologue navigation");
+                Tap("next");
+            }
+            Checks.Must(screen==""&&S.Intro==0&&S.D==0&&S.Plans.Count==0,"prologue to map");
+            Checks.Must(Standing(4,0)=="0 / "+game.Book.Goal&&Arrow(4,5)=="+5"&&Arrow(2,5)=="↑","only sacrifices numeric");
             Snapshot(capture?"Map":null);
+            CheckDeck();
             if(capture)Snapshot("Small",1366,768);
             for(int d=0;d<game.Book.Days.Length;d++){
                 S.D=d;
@@ -233,6 +468,9 @@ namespace Oprich
             Checks.Must(S.Writ.Zone==1&&S.Writ.Choice==1&&S.Plans.Count==0,"replace local choice");
             Tap("local:1");Tap("unwrite");Checks.Must(S.Writ==null,"cancel local choice");
             Tap("local:0");Tap("writ:0");Tap("case:0");Tap("order:0");Tap("person:3");Tap("send");
+            Tap("menu");Tap("prologue");Tap("next");Tap("close");
+            Checks.Must(screen=="menu"&&S.Intro==0&&S.Plans.Count==1&&S.Writ!=null,"replay leaves orders alone");
+            Tap("close");
             Tap("case:1");Tap("order:2");Tap("person:1");Tap("send");
             if(capture)Snapshot("LocalSummary");
             Tap("court");Tap("say:2");Tap("stamp");CommitPending();Tap("close");
@@ -241,6 +479,17 @@ namespace Oprich
             Tap("town:1");if(capture)Snapshot("Record");
             Tap("close");Tap("traces");Tap("log");if(capture)Snapshot("LocalLog");Tap("close");
             game.Restart();Home();ClearCase();Show("");
+            Tap("case:0");Tap("order:3");
+            Checks.Must(selected==3&&action==3&&S.Plans.Count==0,"personal order needs confirmation");
+            if(capture)Snapshot("Personal");
+            Tap("person:0");Checks.Must(action==0,"switch agent clears personal choice");
+            Tap("order:3");Tap("send");Tap("case:0");Tap("undo:0");
+            Checks.Must(selected==3&&action==3,"recall personal order");
+            Tap("close");Tap("case:2");Snapshot(null);
+            Checks.Must(zones.Count(z=>z.Id.StartsWith("order:"))==2,"two choices");
+            Tap("person:3");Tap("send");Tap("case:0");Snapshot(null);
+            Checks.Must(!zones.Any(z=>z.Id=="order:3"),"busy agent unavailable");
+            Tap("close");Tap("case:2");Tap("undo:2");Tap("close");
             Tap("case:0");if(capture)Snapshot("Order");
             Tap("look:0");Checks.Must(ledger&&inspected==0,"open portrait");
             if(capture)Snapshot("Skuratov");
@@ -250,8 +499,14 @@ namespace Oprich
             Checks.Must(S.Plans.Count==0&&caseId==0&&action==2,"Recall");
             Tap("close");Tap("company");Tap("inspect:0");if(capture)Snapshot("People");Tap("close");
             Tap("menu");Tap("rules");if(capture)Snapshot("Rules");Tap("close");Tap("close");
-            Tap("vow");Tap("close");
+            Tap("vow");if(capture)Snapshot("Vow");Tap("close");
             for(int i=0;i<Checks.Victory.Length;i++){
+                if(i==2){
+                    Tap("case:0");Tap("order:4");
+                    Checks.Must(selected==4&&action==4,"fifth order");
+                    if(capture)Snapshot("FiveOrders",1366,768);
+                    Tap("close");
+                }
                 var r=Checks.Victory[i];
                 for(int j=0;j<6;j+=3){
                     Tap("case:"+r[j]);Tap("order:"+r[j+1]);Tap("person:"+r[j+2]);Tap("send");
@@ -283,8 +538,9 @@ namespace Oprich
             Console.WriteLine("OK: six officers, 18 lines, portraits, personal records and assignment.");
             Tap("summon");if(capture)Snapshot("Final");
             Tap("survey");Tap("locate:0");Tap("close");Tap("close");
-            Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4,"Restart");
-            Console.WriteLine("OK: native game controls, recall, court, six days, summoning, restart.");
+            Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4&&screen=="prologue","Restart");
+            Tap("close");Checks.Must(screen==""&&S.Intro==0,"skip prologue");
+            Console.WriteLine("OK: native game controls, recall, court, fourteen turns, summoning, restart.");
         }
     }
 }

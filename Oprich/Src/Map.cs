@@ -27,14 +27,18 @@ namespace Oprich
             Box(0,0,width,height,Shadow);
             g.PushTransform(new MatrixTransform(scale,0,0,scale,left,top));
             g.PushClip(new RectangleGeometry(new Rect(0,0,W,H)));
-            Map();TopBar();Deck();
-            if(caseId>=0)CasePanel();
-            if(screen!="")
+            if(screen=="prologue") Prologue();
+            else{
+                Map();TopBar();Deck();
+                if(caseId>=0)CasePanel();
+            }
+            if(screen!=""&&screen!="prologue")
             {
                 zones.Clear();tips.Clear();Box(0,0,W,H,0x0c0907,183);
                 if(screen=="court") Court();
                 else if(screen=="summary") Summary();
                 else if(screen=="night") Night();
+                else if(screen=="horseshoe") Horseshoe();
                 else if(screen=="end") End();
                 else if(screen=="log") Journal();
                 else if(screen=="company") Company();
@@ -43,6 +47,7 @@ namespace Oprich
                 else if(screen=="local") HearingPanel();
                 else if(screen=="town") TownPanel();
                 else if(screen=="survey") SurveyPanel();
+                else if(screen=="lands") LandPanel();
                 else Menu();
             }
             if(notice!=""&&sealStart<0)
@@ -72,22 +77,20 @@ namespace Oprich
         {
             Wash(0,0,W,Header,0x261f18,0x171411);
             Line(0,Header-4,W,Header-4,Edge);Line(0,Header-1,W,Header-1,Fine);
-            Icon("logo",23,17,185,0xecc88e);Add("rules",16,7,203,68,"Как играть    ·    F1");
+            T(CalendarDate.Year,16,10,26,Hot("rules")?Light:Gold,203,1,true);
+            T(CalendarDate.Era,16,44,16,Paper,203,1);
+            Add("rules",16,7,203,68,"Как играть    ·    F1");
             double x=231,unit=(W-356)/5.5;
             for(int i=0;i<5;i++)
             {
                 double w=unit*(i==0||i==3?1.2:i==4?1.1:1);
                 Line(x,17,x,65,Edge,1,145);
-                int n=S.Values[i];bool alarm=i==3?n>=76:i<3&&n<21;
-                int col=alarm?Red:i>=3?0xe2a971:Gold;
+                int n=S.Values[i],col=StandingColor(i,n);
                 Icon(Signs[i],x+13,23,36,col);
-                double l=x+57,span=w-73;
-                string num=n+(i==4?" / "+game.Book.Goal:"");
-                T(Stats[i],l,22,17,Paper,span-Measure(num,21)-4);
-                T(num,l,17,21,alarm?Red:Light,span,2);
-                Box(l,52,span,5,0x473b2c);
-                Wash(l,52,Math.Max(.1,span*Math.Min(1,n/(i==4?(double)game.Book.Goal:100))),5,col,alarm?0x9c3023:0xa98247);
-                Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+n+". "+Warnings[i]);
+                double l=x+57,span=w-67;
+                T(Stats[i],l,15,16,Paper,span);
+                T(Standing(i,n),l,38,19,col,span);
+                Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+Standing(i,n)+". "+Warnings[i]);
                 x+=w;
             }
             Line(x,17,x,65,Edge);
@@ -123,15 +126,20 @@ namespace Oprich
         void Deck()
         {
             double y=H-Tray;
-            Wash(0,y,W,Tray,0x2b2218,0x14120f);Line(0,y,W,y,Fine);Line(0,y+4,W,y+4,Edge);
             var ids=game.Roster();
             bool ready=S.Plans.Count==2;
-            T("Опричники",30,y+39,27,Hot("company")?Light:Gold);
-            Icon("book",200,y+42,24);T("Свободны "+ids.Count(game.Free)+" из "+ids.Count,31,y+77,16,Muted,0,0,false,true);
+            // As with town names, soften the engraving only under the lettering.
+            Haze(124,y+69,190,69,0xffe6b1,245);
+            Haze(126,y+142,188,57,0xffe6b1,235);
+            int heading=Hot("company")?Terracotta:Ink;
+            T("Опричники",30,y+37,26,heading,162,0,true);
+            Icon("book",200,y+42,24,heading);
+            T("Свободны "+ids.Count(game.Free)+" из "+ids.Count,31,y+76,16,Ink,195,0,true,true);
             Add("company",20,y+26,216,76,"Состав отряда и биографии");
-            Line(30,y+112,226,y+112,Edge);
-            Icon("crown",31,y+131,26);
-            Para("Царь ждёт вестей из "+game.Town(game.Day.Want).From,66,y+122,174,17,Gold,52);
+            Line(30,y+109,226,y+109,Ink,1,160);
+            int request=Hot("case:"+game.Day.Want)?Terracotta:Ink;
+            Icon("crown",31,y+131,26,request);
+            Para("Царь ждёт вестей из "+game.Town(game.Day.Want).From,66,y+122,166,17,request,52);
             Add("case:"+game.Day.Want,26,y+117,213,66);
             double leftEdge=244,room=W-488,step=Math.Min(164,Math.Max(136,room/Math.Max(1,ids.Count)));
             slots=(int)Math.Floor(room/step);
@@ -154,16 +162,18 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Вернётся к утру."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.See(p.Case).Orders[p.Action].Name;
+                string note=game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;
-            Wash(bx,by,207,87,ready?0x9d341f:Hot("summary")?0x624829:0x493720,ready?0x622013:0x2d2216);
-            Frame(bx,by,207,87,ready?0xd19662:0x98784a);Frame(bx+4,by+4,199,79,0x21180e);
-            Icon(ready?"moon":"seal",bx+15,by+17,26,Gold);
-            T(ready?"К докладу":"Поручения",bx+47,by+18,19,Light,102);
-            T(S.Plans.Count+" / 2",bx+157,by+18,18,Gold,39,1);
-            T(ready?"Сверить приказы":S.Plans.Count==1?"Осталась одна печать":"Две печати на день",bx,by+49,15,Paper,207,1,false,true);
+            if(ready)Wash(bx,by,207,87,Hot("summary")?0xb94628:0x9d341f,0x622013);
+            else Haze(bx+103,by+43,188,88,0xffedc4,248);
+            int accent=ready?Gold:Hot("summary")?Terracotta:Ink;
+            Frame(bx,by,207,87,accent,1.5);Frame(bx+4,by+4,199,79,Ink);
+            Icon(ready?"moon":"seal",bx+15,by+17,26,accent);
+            T(ready?"К докладу":"Поручения",bx+47,by+18,19,ready?Light:accent,102,0,true);
+            T(S.Plans.Count+" / 2",bx+157,by+18,18,accent,39,1,true);
+            T(ready?"Сверить приказы":S.Plans.Count==1?"Осталась одна печать":"Две печати на ход",bx,by+49,15,ready?Paper:Ink,207,1,true,true);
             Add("summary",bx,by,207,87);
         }
         void Flip(string id,double x,double y,bool right)

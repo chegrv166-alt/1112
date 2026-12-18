@@ -28,7 +28,7 @@ namespace Oprich
             double x0=Bound(W/2-681*kx,W-East*kx,-West*kx);
             double y0=Bound(H/2-(H/k<1270?787:762)*k,H-South*k,-North*k);
             double x=W-338,y=H-232;
-            g.DrawImage(atlas,new Rect(x0+West*kx,y0+North*k,(East-West)*kx,(South-North)*k));
+            g.DrawImage(atlas,new Rect(x0+West*kx,y0+North*k,(East-West)*kx,(PaperSouth-North)*k));
             Wash(0,0,W,91,Ink,Ink,150,0);Wash(0,H-91,W,91,Ink,Ink,0,158);
             Wash(0,0,80,H,Ink,Ink,129,0,true);Wash(W-80,0,80,H,Ink,Ink,0,129,true);
             Frame(12,12,W-24,H-24,Ink,2);Frame(17,17,W-34,H-34,Ink,.9);
@@ -38,7 +38,7 @@ namespace Oprich
             T("ЗЕМЛИ",169,56,24,Ink,177,1,true);
             T("ЦАРСТВА",159,84,31,Ink,197,1,true);
             Line(172,128,343,128,Ink);
-            Etch("Январь 1569 года",257,144,16,0,Ink);
+            Etch(CalendarDate.Range(S.D)+" 1569",257,144,16,0,Ink);
             var towns=game.Book.Towns;
             var latest=game.Marks().GroupBy(t=>t.Town).ToDictionary(a=>a.Key,a=>a.Last());
             var pins=towns.Select(t=>new Point(x0+t.X*kx,y0+t.Y*k)).ToArray();
@@ -58,7 +58,7 @@ namespace Oprich
                 double w=Measure(name,size,bold)+9,h=size+3;
                 string tip=town.Name+" · "+game.LandName(j);
                 if(latest.ContainsKey(j)){
-                    var t=latest[j];tip+="\nДень "+t.Day+" · "+t.Caption;
+                    var t=latest[j];tip+="\nХод "+t.Day+" · "+t.Caption;
                 }
                 if(S.End==""){
                     int i=Array.FindIndex(game.Day.Tasks,t=>t.Town==townId);

@@ -14,22 +14,46 @@ namespace Oprich
         public int Id, Day, Frame, Frames, Rows;
         public string Given, Name, Title, To, Bio, Service, Portrait, Arrival, AltArrival, AltFlag, Requires;
         public string[] Voice;
-        public string Line(int choice)
+        public string Line(int kind, string personal=null)
         {
-            string s=Voice[choice];
+            string s=personal??Voice[kind];
             return "«"+s.TrimEnd('.')+"»"+(s.EndsWith(".")?".":"");
         }
         public string FullName { get {return Given+" "+Name;} }
         public string Address { get {return String.IsNullOrEmpty(Title)?FullName:Title+" "+FullName;} }
         public int[] Bonus;
     }
-    public class Order { public string Name, Report, Reply; public int[] Cost; }
+    public class Order
+    {
+        // Id is permanent within a case. Kind selects the art, voice and court response.
+        public int Id, Kind;
+        public int? Agent;
+        public string Name, Report, Reply, Mark, Title, Voice;
+        public int[] Cost;
+        public bool Allows(int person) { return !Agent.HasValue || Agent.Value==person; }
+    }
     public class Case
     {
         public int Town, Art, Basis;
         public string Name, Text;
         public int[] Omit;
         public Order[] Orders;
+        public string OmitMark;
+        public Order Legacy; // Withdrawn order, only for replay and the ledger of an existing save.
+        public Order Find(int id)
+        {
+            return Orders.FirstOrDefault(o=>o.Id==id);
+        }
+        public Order Recorded(int id)
+        {
+            return Legacy!=null && Legacy.Id==id ? Legacy : Find(id);
+        }
+        public Case WithText(string text)
+        {
+            var c = (Case)MemberwiseClone();
+            c.Text = text;
+            return c;
+        }
         public Case Variant(Variant v)
         {
             if (v == null) return this;
@@ -37,7 +61,7 @@ namespace Oprich
             c.Text = v.Text ?? Text;
             c.Omit = v.Omit ?? Omit;
             c.Orders = (Order[])Orders.Clone();
-            if (v.Rite != null) c.Orders[2] = v.Rite;
+            if (v.Rite != null) c.Orders[Array.FindIndex(Orders,o=>o.Id==v.Rite.Id)] = v.Rite;
             return c;
         }
     }
@@ -57,10 +81,35 @@ namespace Oprich
         public Response Decree;
     }
     public class Ending { public string Key, Title, Text; public int Art; }
+    public class Chapter
+    {
+        public int Art;
+        public string Caption, Title, Text, Last;
+    }
+    public class HorseshoeEpisode
+    {
+        public string Patrol, Offering, Court;
+        public HorseshoeOption[] Options;
+        public bool Valid()
+        {
+            return !String.IsNullOrWhiteSpace(Patrol) && !String.IsNullOrWhiteSpace(Offering) &&
+                !String.IsNullOrWhiteSpace(Court) && Options != null && Options.Length == 3 &&
+                Options.All(o => o != null && !String.IsNullOrWhiteSpace(o.Title) &&
+                    !String.IsNullOrWhiteSpace(o.Promise) && !String.IsNullOrWhiteSpace(o.Patrol) &&
+                    !String.IsNullOrWhiteSpace(o.Offering));
+        }
+    }
+    public class HorseshoeOption
+    {
+        public string Title, Promise, Patrol, Offering;
+    }
     public class Campaign
     {
+        public const int Turns = 14, DaysPerTurn = 14;
         public int Goal;
+        public Chapter[] Prologue;
         public int[] Opening;
+        public HorseshoeEpisode Horseshoe;
         public Town[] Towns;
         public Agent[] Agents;
         public Day[] Days;
@@ -68,13 +117,20 @@ namespace Oprich
         public Ending[] Endings;
         public string[] Whispers, Origins;
         public Gazette Gazette;
-        static bool Valid(Order o)
+        bool Valid(Order o,int day)
         {
-            return o.Cost.Length==5&&!String.IsNullOrWhiteSpace(o.Name)&&!String.IsNullOrWhiteSpace(o.Report)&&!String.IsNullOrWhiteSpace(o.Reply);
+            return o.Id>=0 && o.Kind>=0 && o.Kind<=2 && !String.IsNullOrWhiteSpace(o.Mark)
+                && (!o.Agent.HasValue || Agents.Any(a=>a.Id==o.Agent.Value && a.Day<=day))
+                && o.Cost!=null && o.Cost.Length==5 && (o.Kind==2)==(o.Cost[4]>0)&&!String.IsNullOrWhiteSpace(o.Name)&&!String.IsNullOrWhiteSpace(o.Report)&&!String.IsNullOrWhiteSpace(o.Reply);
         }
         public static Campaign Read()
         {
             var c=Files.Resource<Campaign>("Campaign.json");
+            if(c.Goal<1 || c.Days==null || c.Days.Length!=Turns ||
+               c.Whispers==null || c.Whispers.Length!=Turns-1 || c.Whispers.Any(String.IsNullOrWhiteSpace) || c.Prologue==null || c.Prologue.Length==0 ||
+               c.Prologue.Any(p=>p.Art<0 || p.Art>5 || String.IsNullOrWhiteSpace(p.Caption) ||
+                   String.IsNullOrWhiteSpace(p.Title) || String.IsNullOrWhiteSpace(p.Text) || String.IsNullOrWhiteSpace(p.Last)))
+                throw new InvalidDataException("Проверьте главы пролога и цель обряда.");
             foreach(var a in c.Agents){
                 if(String.IsNullOrWhiteSpace(a.Service)||String.IsNullOrWhiteSpace(a.Given)||String.IsNullOrWhiteSpace(a.Name)||String.IsNullOrWhiteSpace(a.To)||
                     a.Bonus==null||a.Bonus.Length!=5||a.Voice==null||a.Voice.Length!=3||a.Voice.Any(String.IsNullOrWhiteSpace))
@@ -82,22 +138,28 @@ namespace Oprich
                 if(!String.IsNullOrEmpty(a.Portrait)&&(a.Rows<1||a.Frames<1||a.Frame<0||a.Frame>=a.Frames*a.Rows))
                     throw new InvalidDataException("Нет портрета для "+a.FullName);
             }
+            if(c.Horseshoe == null || !c.Horseshoe.Valid())
+                throw new InvalidDataException("Проверьте ночное дело «Подкова у двери».");
             c.Gazette=Files.Resource<Gazette>("Parishes.json");
             c.Gazette.Check(c);
             for(int d=0;d<c.Days.Length;d++){
                 var day=c.Days[d];
                 if(day.Tasks.Length!=3||String.IsNullOrWhiteSpace(day.Truth)||String.IsNullOrWhiteSpace(day.Answer))
-                    throw new InvalidDataException("Нет доклада за день "+(d+1));
+                    throw new InvalidDataException("Нет доклада за ход "+(d+1));
                 foreach(var t in day.Tasks){
-                    if(t.Basis<1||t.Basis>=c.Origins.Length||t.Orders.Length!=3||t.Orders.Any(o=>!Valid(o)))
+                    if(t.Basis<1||t.Basis>=c.Origins.Length||t.Orders.Length<2||t.Orders.Length>5||
+                       t.Orders.Any(o=>!c.Valid(o,d+1)) || t.Orders.All(o=>o.Agent.HasValue) ||
+                       t.Orders.Select(o=>o.Id).Distinct().Count()!=t.Orders.Length || String.IsNullOrWhiteSpace(t.OmitMark) ||
+                       (t.Legacy!=null && (t.Find(t.Legacy.Id)!=null || !c.Valid(t.Legacy,d+1))))
                         throw new InvalidDataException("Неполное дело "+t.Name);
                 }
             }
             foreach(var v in c.Alternatives){
                 var a=v.After;
-                if(v.Day<1||v.Day>c.Days.Length||v.Index<0||v.Index>2||(v.Rite!=null&&!Valid(v.Rite))||
-                   (a==null?String.IsNullOrEmpty(v.Flag):a.Length!=3||a[0]<1||a[0]>=v.Day||a[1]<0||a[1]>2||a[2]<0||a[2]>3))
-                    throw new InvalidDataException("Неверная связь дел в день "+v.Day);
+                if(v.Day<1||v.Day>c.Days.Length||v.Index<0||v.Index>2||(v.Rite!=null&&
+                   (!c.Valid(v.Rite,v.Day)||v.Rite.Kind!=2||!c.Days[v.Day-1].Tasks[v.Index].Orders.Any(o=>o.Id==v.Rite.Id&&o.Kind==2)))||
+                   (a==null?String.IsNullOrEmpty(v.Flag):a.Length!=3||a[0]<1||a[0]>=v.Day||a[1]<0||a[1]>2||a[2]<-1||(a[2]>=0&&c.Days[a[0]-1].Tasks[a[1]].Recorded(a[2])==null)))
+                    throw new InvalidDataException("Неверная связь дел на ходу "+v.Day);
             }
             return c;
         }
@@ -106,6 +168,7 @@ namespace Oprich
     public class Entry
     {
         public Plan[] Plans;
+        public LandPosting Posting;
         public Writ Writ;
         public string Key, Title, Text;
         public int[] Delta, Values;
@@ -113,12 +176,15 @@ namespace Oprich
     public class State
     {
         public int Version = 1, D;
+        public int Intro; // One-based page. Zero in existing saves and after the prologue.
+        public int Horseshoe; // Zero in existing saves and before the visitor is answered.
         public int[] Values;
         public List<Plan> Plans = new List<Plan>();
         public List<Entry> History = new List<Entry>();
         public List<int> Hand = new List<int>();
         public string End = "";
         public bool Muted, Morning;
+        public LandPosting Posting;
         public Writ Writ;
     }
     public class Forecast
@@ -132,16 +198,18 @@ namespace Oprich
         public readonly Campaign Book;
         public State S;
         readonly Dictionary<int, Agent> agents;
+        public static DateTime TurnStart(int turn) { return new DateTime(1569,1,1).AddDays(turn*Campaign.DaysPerTurn); }
+        public bool FinalTurn { get { return S.D == Book.Days.Length-1; } }
         public Day Day { get { return Book.Days[S.D]; } }
-        public Game(Campaign book)
+        public Game(Campaign book,bool withPrologue=false)
         {
             Book = book;
             agents = Book.Agents.ToDictionary(a => a.Id);
-            Restart();
+            Restart(withPrologue);
         }
-        public void Restart()
+        public void Restart(bool withPrologue=false)
         {
-            S = new State { Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
+            S = new State { Intro = withPrologue ? 1 : 0, Values = (int[])Book.Opening.Clone(), Muted = S != null && S.Muted };
         }
         public Agent Agent(int id) { return agents[id]; }
         public static int[] Sum(params int[][] rows)
@@ -158,14 +226,14 @@ namespace Oprich
             if (day < 1) return false;
             if (S.History.Count == 0) return flag == "ignored";
             var p = S.History[0].Plans.FirstOrDefault(x => x.Case == 0);
-            string first = p == null ? "ignored" : new [] { "remount", "accuse", "offering" }[p.Action];
+            string first = p == null ? "ignored" : new [] { "remount", "accuse", "offering" }[Book.Days[0].Tasks[0].Recorded(p.Action).Kind];
             return flag == first || S.History.Take(day).Any(h => h.Key == flag);
         }
         public string Welcome(Agent a)
         {
             return a.AltArrival != null && Flag(a.AltFlag, S.D) ? a.AltArrival : a.Arrival ?? a.Bio;
         }
-        // After encodes [day from 1, case from 0, order from 0 or 3 for no order].
+        // After encodes [day from 1, case from 0, permanent order id or -1 for no order].
         // Read only sealed days, including when rebuilding old entries in the chronicle.
         bool Matches(Variant v,int day)
         {
@@ -173,13 +241,44 @@ namespace Oprich
             if(a==null)return Flag(v.Flag,day);
             if(a[0]>day||a[0]>S.History.Count)return false;
             var p=S.History[a[0]-1].Plans.FirstOrDefault(x=>x.Case==a[1]);
-            return a[2]==(p==null?3:p.Action);
+            return a[2]==(p==null?-1:p.Action);
+        }
+        // The visitor follows the actual sealed Moscow order, not the account given to Ivan.
+        public int HorseshoeRoute
+        {
+            get
+            {
+                if (S.History.Count == 0) return 0;
+                var p = S.History[0].Plans.FirstOrDefault(x => x.Case == 0);
+                if (p == null) return 0;
+                return p.Action == 3 ? 1 : p.Action == 2 ? 2 : 0;
+            }
+        }
+        public bool PendingHorseshoe
+        {
+            get { return S.D == 1 && S.Morning && S.End == "" && S.Horseshoe == 0 && HorseshoeRoute != 0; }
+        }
+        public bool ChooseHorseshoe(int choice)
+        {
+            if (!PendingHorseshoe || choice < 1 || choice > Book.Horseshoe.Options.Length) return false;
+            S.Horseshoe = choice;
+            return true;
+        }
+        public string CourtScene()
+        {
+            return S.D == 1 && S.Horseshoe == 2 ? Book.Horseshoe.Court : Day.Scene;
         }
         public Case See(int index, int day = -1)
         {
             int d = day < 0 ? S.D : day;
             var v = Book.Alternatives.FirstOrDefault(a => a.Day == d + 1 && a.Index == index && Matches(a,d));
-            return Book.Days[d].Tasks[index].Variant(v);
+            var result = Book.Days[d].Tasks[index].Variant(v);
+            if (d == 2 && index == 0 && S.Horseshoe > 0 && HorseshoeRoute != 0)
+            {
+                var response = Book.Horseshoe.Options[S.Horseshoe-1];
+                return result.WithText(HorseshoeRoute == 1 ? response.Patrol : response.Offering);
+            }
+            return result;
         }
         public List<int> Roster(int day = -1)
         {
@@ -212,15 +311,37 @@ namespace Oprich
                 if (p.Person == id && Town(p.Case, S.D - 1).Far) return "Из " + Town(p.Case, S.D - 1).From;
             return null;
         }
-        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null; }
-        public bool Send(int i, int action, int id)
+        public bool Free(int id) { return Roster().Contains(id) && Away(id) == null && Job(id) == null && !OnLandDuty(id); }
+        public bool Send(int i, int action, int id) { return Dispatch(i,action,id,false); }
+        internal bool Replay(Plan p) { return Dispatch(p.Case,p.Action,p.Person,true); }
+        bool Dispatch(int i,int action,int id,bool replay)
         {
-            if (S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i > 2 || action < 0 || action > 2 || At(i) != null || !Free(id))
+            if (S.Intro!=0 || S.End != "" || S.Morning || S.Plans.Count >= 2 || i < 0 || i >= Day.Tasks.Length || At(i) != null || !Free(id))
                 return false;
+            var task=See(i);
+            var order=replay?task.Recorded(action):task.Find(action);
+            if(order==null || !order.Allows(id))return false;
             S.Plans.Add(new Plan { Case = i, Action = action, Person = id });
             return true;
         }
-        public int[] Impact(Plan p) { return Sum(See(p.Case).Orders[p.Action].Cost, Agent(p.Person).Bonus); }
+        public Order Chosen(Plan p,int day=-1) { return See(p.Case,day).Recorded(p.Action); }
+        public int[] OrderImpact(int index,Order order,int person,int day=-1)
+        {
+            var cover=new[]{0,0,0,LandCover(index,order,day),0};
+            return person<0?Sum(order.Cost,cover):Sum(order.Cost,Agent(person).Bonus,cover);
+        }
+        public int[] Impact(Plan p,int day=-1) { return OrderImpact(p.Case,Chosen(p,day),p.Person,day); }
+
+        public int PendingVictims { get { return S.Plans.Sum(p=>Impact(p)[4])+LocalChange()[4]; } }
+        public int VictimsLeft { get { return Math.Max(0,Book.Goal-S.Values[4]); } }
+
+        // All displayed states run from danger to safety, including secrecy.
+        public static int Direction(int stat,int change) { return Math.Sign(stat==3 ? -change : change); }
+        public int Grade(int stat,int value)
+        {
+            int score=stat==3 ? 100-value : value;
+            return score<25 ? 0 : score<50 ? 1 : score<75 ? 2 : 3;
+        }
         public int[] War() { return new [] { 0, 0, -Day.Drain, 0, 0 }; }
         public int[] Shift()
         {
@@ -232,12 +353,12 @@ namespace Oprich
             var list = new List<Response>();
             foreach (var p in S.Plans)
             {
-                var order=See(p.Case).Orders[p.Action];
+                var order=Chosen(p);
                 list.Add(new Response {
                     Key = "case" + p.Case,
-                    Title = Town(p.Case).Name + " · " + new [] { "ложный донос", "показательная кара", "прикрытие обряда" }[p.Action],
+                    Title = Town(p.Case).Name + " · " + (order.Title ?? new [] { "ложный донос", "показательная кара", "прикрытие обряда" }[order.Kind]),
                     Text = order.Report, Reply = order.Reply,
-                    Change = new [] { (Day.Want == p.Case ? 12 : 5) + (p.Action == 1 ? 2 : 0), 0, 0, new [] { 13, -6, 9 }[p.Action], 0 }
+                    Change = new [] { (Day.Want == p.Case ? 12 : 5) + (order.Kind == 1 ? 2 : 0), 0, 0, new [] { 13, -6, 9 }[order.Kind], 0 }
                 });
             }
             list.Add(new Response { Key = "truth", Title = "Не называть виновных",
@@ -252,8 +373,9 @@ namespace Oprich
             if (v[0] <= 0) return "crown";
             if (v[1] <= 0) return "church";
             if (v[2] <= 0) return Day.Front == "Крым" ? "south" : "west";
-            if (v[4] >= Book.Goal) return "rite";
-            return S.D == Book.Days.Length - 1 ? "late" : "";
+            if(!FinalTurn)return "";
+            if(v[4] >= Book.Goal)return "rite";
+            return (LandActive(S.D) || S.Posting!=null) && LandTonight().Count(x=>x>=LandHold)>=LandGoal ? LandEnding : "late";
         }
         public Forecast Preview(int index)
         {
@@ -268,11 +390,11 @@ namespace Oprich
         {
             if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
             var f = Preview(index);
-            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Key = f.Report.Key, Title = f.Report.Title,
+            S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Posting = S.Posting, Key = f.Report.Key, Title = f.Report.Title,
                 Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
             S.Values = f.Values;
             S.End = f.End;
-            S.Plans.Clear(); S.Writ = null;
+            S.Plans.Clear(); S.Writ = null; S.Posting = null;
             if (S.End == "") { S.D++; S.Morning = true; }
             return true;
         }
@@ -286,20 +408,29 @@ namespace Oprich
         public bool Restore(State saved)
         {
             if (saved == null || saved.Version != 1 || saved.D < 0 || saved.D >= Book.Days.Length) return false;
+            if(saved.Intro<0 || saved.Intro>Book.Prologue.Length) return false;
+            if(saved.Intro!=0 && (saved.D!=0 || saved.End!="" || saved.Morning ||
+               saved.History.Count!=0 || saved.Plans.Count!=0 || saved.Writ!=null || saved.Posting!=null))return false;
             var probe = new Game(Book);
             foreach (var e in saved.History)
             {
                 if (e.Plans.Length != 2 || !probe.Accept(e.Writ)) return false;
-                foreach (var p in e.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
+                foreach (var p in e.Plans) if (!probe.Replay(p)) return false;
+                if(e.Posting!=null && !probe.Post(e.Posting))return false;
                 int index = probe.Reports().FindIndex(x => x.Key == e.Key);
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
                 probe.S.Morning = false;
             }
+            if (saved.Horseshoe != 0 && (saved.Horseshoe < 1 ||
+                saved.Horseshoe > Book.Horseshoe.Options.Length || probe.HorseshoeRoute == 0 ||
+                saved.D < 1)) return false;
+            probe.S.Horseshoe = saved.Horseshoe;
             if (saved.End == "win") probe.Summon();
             if (probe.S.End != saved.End || saved.D != probe.S.D || !probe.S.Values.SequenceEqual(saved.Values)) return false;
-            foreach (var p in saved.Plans) if (!probe.Send(p.Case, p.Action, p.Person)) return false;
-            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null)) return false;
-            if (!probe.Accept(saved.Writ)) return false;
+            foreach (var p in saved.Plans) if (!probe.Replay(p)) return false;
+            if (saved.Morning && (saved.D == 0 || saved.End != "" || saved.Plans.Count > 0 || saved.Writ != null || saved.Posting != null)) return false;
+            if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting))) return false;
+            probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;
             probe.S.Hand = (saved.Hand ?? new List<int>()).Where(agents.ContainsKey).Distinct().ToList();

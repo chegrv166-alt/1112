@@ -16,6 +16,8 @@ namespace Oprich
     sealed partial class Board
     {
         const double West=-410, North=-110, East=1830, South=1590;
+        // Extra parchment lies below the navigable area, behind the hand of cards.
+        const double PaperSouth=South+480;
         const int Ink=0x392516, Terracotta=0x833522, Blue=0x214950, Ground=0xe7ca91;
         static BitmapSource atlas;
         static readonly Typeface Italic=new Typeface(new FontFamily("Georgia"),FontStyles.Italic,FontWeights.Normal,FontStretches.Normal);
@@ -35,7 +37,7 @@ namespace Oprich
                 g.Pop();
             }
             g=old;
-            var b=new RenderTargetBitmap((int)((East-West)*k),(int)((South-North)*k),96,96,PixelFormats.Pbgra32);
+            var b=new RenderTargetBitmap((int)((East-West)*k),(int)((PaperSouth-North)*k),96,96,PixelFormats.Pbgra32);
             b.Render(v);b.Freeze();atlas=b;
         }
 
@@ -102,7 +104,7 @@ namespace Oprich
         void PrintSurvey(Survey s)
         {
             var rand=new Random(1569);
-            Box(West,North,East-West,South-North,Ground);
+            Box(West,North,East-West,PaperSouth-North,Ground);
             foreach(string shape in s.Foreign){
                 var geom=Cut(shape);
                 g.DrawGeometry(B(0xb9ae7b),Stroke(0x86583b,6,104),geom);
@@ -129,10 +131,11 @@ namespace Oprich
                 using(var ctx=path.Open()){
                     ctx.BeginFigure(new Point(634+(x-634)*.77,North),false,false);
                     ctx.QuadraticBezierTo(new Point(x,781),new Point(x+(x-634)*.25,South),true,false);
+                    ctx.LineTo(new Point(x+(x-634)*.25+(x-720)*.06,PaperSouth),true,false);
                 }
                 g.DrawGeometry(null,gridPen,path);
             }
-            for(int y=-75;y<1800;y+=159){
+            for(int y=-75;y<PaperSouth+80;y+=159){
                 var path=new StreamGeometry();
                 using(var ctx=path.Open()){
                     ctx.BeginFigure(new Point(West,y-75),false,false);
@@ -203,8 +206,12 @@ namespace Oprich
                 double x=rand.Next(-410,1830),y=rand.Next(-110,1590);
                 Line(x,y,x+rand.NextDouble()*2,y-rand.NextDouble()*.8,Ink,rand.NextDouble()+.25,(byte)rand.Next(20,120));
             }
+            for(int i=0;i<720;i++){
+                double x=rand.Next((int)West,(int)East),y=rand.Next((int)South,(int)PaperSouth);
+                for(int j=0;j<3;j++)Line(x-4,y+j*1.7,x+5,y+j*1.7-1,Ink,.7,68);
+            }
             var tile=Grain();
-            for(int x=-410;x<1830;x+=320)for(int y=-110;y<1590;y+=320)
+            for(int x=-410;x<1830;x+=320)for(int y=-110;y<PaperSouth;y+=320)
                 g.DrawImage(tile,new Rect(x,y,320,320));
         }
 

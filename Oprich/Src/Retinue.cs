@@ -14,7 +14,7 @@ namespace Oprich
         string Benefit(Agent a)
         {
             return String.Join("    ·    ",Enumerable.Range(0,5).Where(i=>a.Bonus[i]!=0)
-                .Select(i=>Stats[i]+" "+Sign(a.Bonus[i])));
+                .Select(i=>Stats[i]+" "+Arrow(i,a.Bonus[i])));
         }
         void Portrait(int id,double x,double y,double side)
         {
@@ -43,7 +43,7 @@ namespace Oprich
         void Card(int id,double x,double y,double w,double h,bool ghost)
         {
             var a=game.Agent(id);var p=game.Job(id);
-            string away=game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
+            string away=game.OnLandDuty(id)?"Поручитель":game.Away(id);bool busy=away!=null||p!=null,pick=selected==id&&!ghost;
             bool hot=!ghost&&Hot("person:"+id);
             if(ghost){
                 g.PushTransform(new MatrixTransform(w/140,0,0,h/188,x,y));
@@ -126,11 +126,11 @@ namespace Oprich
             Add("service",l+20,top+634,paper-40,45);
             if(ledger){PersonalLedger(a,right,y,span);return;}
 
-            Cap("День "+(S.D+1)+"   ·   Свободны "+ids.Count(game.Free)+" из "+ids.Count,right,y+29,span-48);
+            Cap("Ход "+(S.D+1)+"   ·   Свободны "+ids.Count(game.Free)+" из "+ids.Count,right,y+29,span-48);
             T("Опричники",right,y+55,33,Light);
             double ry=y+112,row=Math.Min(103,445.0/men.Length);
             foreach(int id in men){
-                var man=game.Agent(id);var job=game.Job(id);string away=game.Away(id),cmd="inspect:"+id;
+                var man=game.Agent(id);var job=game.Job(id);string away=game.OnLandDuty(id)?"Поручитель":game.Away(id),cmd="inspect:"+id;
                 bool pick=inspected==id;
                 Line(right,ry,r,ry,Edge);
                 if(pick||Hot(cmd))Box(right,ry,span,row,pick?0x4c3823:0x392c1f);
@@ -139,7 +139,7 @@ namespace Oprich
                 Portrait(id,right+13,b-side/2,side);
                 double tx=right+side+29;
                 T(man.FullName,tx,b-27,20.5,pick?Gold:Light,r-tx-119);
-                string status=away!=null?away+"  ·  До утра":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
+                string status=away!=null?away+"  ·  Весь ход":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
                 T(status,tx,b+5,16,game.Free(id)?Good:Muted,r-tx-111,0,false,true);
                 Values(man.Bonus,r-124,b-9,110,true,16);
                 Add(cmd,right,ry,span,row);
@@ -151,7 +151,7 @@ namespace Oprich
             if(pages>1)Pager(right,qy,span,pages);
             else{
                 Cap(current==null?"Служба при царе":"Выданный приказ",right,qy-6);
-                string detail=current==null?a.Service:game.Town(current.Case).Name+"  ·  "+game.See(current.Case).Orders[current.Action].Name;
+                string detail=current==null?a.Service:game.Town(current.Case).Name+"  ·  "+game.Chosen(current).Name;
                 Para(detail,right,qy+19,span,17,Paper,43);
             }
             SelectOfficer(a,right,y+h-88,span);
@@ -159,7 +159,7 @@ namespace Oprich
 
         void PersonalLedger(Agent a,double x,double y,double w)
         {
-            Cap("В отряде с "+a.Day+"-го дня",x,y+29);
+            Cap("В отряде с "+a.Day+"-го хода",x,y+29);
             T("Послужной список",x,y+55,32,Light,w-34);
             Para(a.Service,x,y+107,w,18,Paper,55);
             double ry=y+182;
@@ -171,16 +171,16 @@ namespace Oprich
                 bool pending=d==S.D;
                 var p=pending?game.Job(a.Id):S.History[d].Plans.FirstOrDefault(b=>b.Person==a.Id);
                 if(p==null)continue;
-                var order=game.See(p.Case,d).Orders[p.Action];
+                var order=game.Chosen(p,d);
                 Line(x,ry,x+w,ry,Edge);
-                T((pending?"В пути":"День "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
-                Icon(Kinds[p.Action],x,ry+34,19,p.Action==2?Red:Gold);
+                T((pending?"В пути":"Ход "+(d+1))+"  ·  "+game.Town(p.Case,d).Name,x,ry+7,17,Gold,w-225);
+                Icon(Kinds[order.Kind],x,ry+34,19,order.Kind==2?Red:Gold);
                 T(order.Name,x+27,ry+32,17,Light,w-31);
                 Values(Game.Sum(order.Cost,a.Bonus),x+w-218,ry+9,218,true,15);
-                if(step>=86)T(a.Line(p.Action),x,ry+58,16,Muted,w);
+                if(step>=86)T(a.Line(order.Kind,order.Voice),x,ry+58,16,Muted,w);
                 if(step>=110&&!pending){
-                    string mark=game.Book.Gazette.Marks[d*3+p.Case][p.Action];
-                    T(mark,x,ry+86,16,p.Action==2?Red:Gold,w);
+                    string mark=order.Mark;
+                    T(mark,x,ry+86,16,order.Kind==2?Red:Gold,w);
                 }
                 ry+=step;total++;
             }
@@ -201,7 +201,7 @@ namespace Oprich
         {
             string travel=game.Away(a.Id);var current=game.Job(a.Id);
             if(travel!=null||current==null&&S.Plans.Count==2)
-                Button("close",travel!=null?"Вернётся к утру":"Обе печати заняты",right,by,span,55);
+                Button("close",travel!=null?"Вернётся на новом ходу":"Обе печати заняты",right,by,span,55);
             else Button("appoint",current==null?"Выбрать "+a.To:"Открыть поручение",right,by,span,55,1);
         }
     }
