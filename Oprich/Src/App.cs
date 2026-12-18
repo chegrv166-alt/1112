@@ -206,7 +206,7 @@ namespace Oprich
                 S.Morning=false;Save();
                 foreach(int id in game.Newcomers())Reveal(id);
             }
-            if(screen=="log"||screen=="rules"){Show(from);return;}
+            if(screen=="log"||screen=="rules"||screen=="woodcut"){Show(from);return;}
             if(screen=="restart"){Show("menu");return;}
             if(screen!="")Show("");
             else if(caseId>=0||selected>=0)ClearCase();
@@ -353,7 +353,7 @@ namespace Oprich
                 case "appoint":
                     if(caseId<0&&selected==inspected)selected=-1;
                     Choose(inspected);break;
-                case "rules":case "log":from=screen;Show(parts[0]);break;
+                case "rules":case "log":case "woodcut":from=screen;Show(parts[0]);break;
                 case "court":if(S.Plans.Count==2){report=0;Show("court");}break;
                 case "say":report=n;warning=false;break;
                 case "stamp":

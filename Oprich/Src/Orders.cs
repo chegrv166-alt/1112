@@ -44,9 +44,9 @@ namespace Oprich
             zones.Add(new Hit(new Rect(x,y,w,h),"",""));
             tips.RemoveAll(t=>t.Area.IntersectsWith(new Rect(x,y,w,h)));
             Panel(x,y,w,h);
-            Pic("scene"+c.Art,x+5,y+5,261,123);Wash(x+5,y+86,261,42,Dark,Dark,0,234);
-            HistoryNote(c.Basis,x+12,y+12);
-            Box(x+5,y+126,261,227,0x15120f,150);
+            Woodcut(i,x+6,y+6,260);
+            HistoryNote(c.Basis,x+w-187,y+13);
+            Box(x+5,y+136,261,217,0x15120f,150);
             Line(x+266,y+6,x+266,y+354,Edge,1,156);
             Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,204);
             T(c.Name,x+21,y+172,27,Light,226);
@@ -55,7 +55,7 @@ namespace Oprich
             Line(x+6,y+354,x+w-6,y+354,Edge);
             if(job!=null||S.Plans.Count==2)
             {
-                Cap(job==null?"Без приказа":"Поручение выдано",dx,y+24);
+                Cap(job==null?"Без приказа":"Поручение выдано",dx,y+18,160);
                 if(job!=null)
                 {
                     Portrait(job.Person,dx,y+70,65);

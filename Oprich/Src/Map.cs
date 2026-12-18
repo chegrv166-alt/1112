@@ -45,6 +45,7 @@ namespace Oprich
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();
                 else if(screen=="local") HearingPanel();
+                else if(screen=="woodcut") WoodcutPanel();
                 else if(screen=="town") TownPanel();
                 else if(screen=="survey") SurveyPanel();
                 else if(screen=="lands") LandPanel();

@@ -149,17 +149,21 @@ namespace Oprich
             }
             foreach(string name in game.Book.Agents.Select(a=>a.Portrait).Concat(new[]{"art"}).Where(n=>!String.IsNullOrEmpty(n)).Distinct())
             {
-                using(var stream=Files.Open(name+".jpg"))
-                {
-                    var bmp=new BitmapImage();
-                    bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=stream;bmp.EndInit();
-                    bmp.Freeze();images[name]=bmp;
-                }
+                images[name]=ReadPrint(name+".jpg");
             }
             for(int i=0;i<6;i++) Crop("art","scene"+i,i%2,i/2,2,3);
             foreach(var a in game.Book.Agents)
                 if(!String.IsNullOrEmpty(a.Portrait))
                     Crop(a.Portrait,"face"+a.Id,a.Frame%a.Frames,a.Frame/a.Frames,a.Frames,a.Rows);
+        }
+        static BitmapImage ReadPrint(string resource)
+        {
+            using(var stream=Files.Open(resource))
+            {
+                var bmp=new BitmapImage();
+                bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=stream;bmp.EndInit();
+                bmp.Freeze();return bmp;
+            }
         }
         void Crop(string source,string key,int col,int row,int cols,int rows)
         {

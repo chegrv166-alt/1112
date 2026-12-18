@@ -432,6 +432,11 @@ new[]{1,1,1,2,0,2,0}
             if(capture)Snapshot("Small",1366,768);
             for(int d=0;d<game.Book.Days.Length;d++){
                 S.D=d;
+                for(int slot=0;slot<5;slot++){
+                    var cut=PrintFor(slot);
+                    Checks.Must(cut.PixelWidth>=500&&Math.Abs(cut.PixelWidth-2*cut.PixelHeight)<=4,
+                        "woodcut dimensions on turn "+(d+1)+" slot "+(slot+1));
+                }
                 foreach(var size in new[]{new[]{900,740},new[]{1366,768},new[]{1440,900},new[]{2500,1000}}){
                     Snapshot(null,size[0],size[1]);
                     for(int i=0;i<5;i++){
@@ -464,6 +469,9 @@ new[]{1,1,1,2,0,2,0}
             if(capture)Snapshot("North");
             Tap("zoom:2");
             Tap("local:0");if(capture)Snapshot("Local");
+            Tap("woodcut");Checks.Must(screen=="woodcut"&&from=="local","enlarge local print");
+            if(capture)Snapshot("LocalPrint");
+            Tap("close");Checks.Must(screen=="local"&&activeZone==0&&S.Writ==null,"return to petition");
             Tap("writ:0");Tap("local:1");Tap("writ:1");
             Checks.Must(S.Writ.Zone==1&&S.Writ.Choice==1&&S.Plans.Count==0,"replace local choice");
             Tap("local:1");Tap("unwrite");Checks.Must(S.Writ==null,"cancel local choice");
@@ -491,6 +499,10 @@ new[]{1,1,1,2,0,2,0}
             Checks.Must(!zones.Any(z=>z.Id=="order:3"),"busy agent unavailable");
             Tap("close");Tap("case:2");Tap("undo:2");Tap("close");
             Tap("case:0");if(capture)Snapshot("Order");
+            int orderBefore=action,personBefore=selected;
+            Tap("woodcut");Checks.Must(screen=="woodcut"&&from=="","enlarge case print");
+            if(capture)Snapshot("CasePrint");
+            Tap("close");Checks.Must(screen==""&&caseId==0&&action==orderBefore&&selected==personBefore,"return to order");
             Tap("look:0");Checks.Must(ledger&&inspected==0,"open portrait");
             if(capture)Snapshot("Skuratov");
             Tap("service");Tap("inspect:1");Tap("appoint");
