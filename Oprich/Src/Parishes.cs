@@ -18,6 +18,7 @@ namespace Oprich
     {
         public string Text, Mark;
         public int Kind, Silver;
+        public DeathRoll Roll;
         public int[] Cost;
     }
     public class Gazette
@@ -36,6 +37,8 @@ namespace Oprich
                        (h.Echo!=null&&(h.Echo.Length!=2||h.Replies.Length!=2))||
                        h.Choices.Concat(h.Replies??new Measure[0]).Any(c=>c.Cost.Length!=5 || c.Kind<0 || c.Kind>3 || Math.Abs((long)c.Silver)>8))
                         throw new InvalidDataException(h.Title);
+                    foreach(var choice in h.Choices.Concat(h.Replies??new Measure[0]))
+                        DeathRoll.Check(choice.Roll,choice.Cost[4],h.Title);
                 }
             }
         }

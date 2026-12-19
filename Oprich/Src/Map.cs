@@ -98,7 +98,9 @@ namespace Oprich
                 int n=S.Values[i],col=StandingColor(i,n);
                 Icon(Signs[i],x+13,23,36,col);
                 double l=x+57,span=w-67;
-                T(Stats[i],l,15,16,Paper,span);
+                bool echo=i==4&&S.History.Count>=2&&S.History[S.History.Count-2].Delta[4]>0;
+                T(i==4?"Книга мёртвых":Stats[i],l,15,16,echo?Gold:Paper,span);
+                if(echo)Diamond(x+47,22,4,Red);
                 T(Standing(i,n),l,38,19,col,span);
                 Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+Standing(i,n)+". "+Warnings[i]);
                 x+=w;

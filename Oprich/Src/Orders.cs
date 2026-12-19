@@ -148,7 +148,7 @@ namespace Oprich
         void Summary()
         {
             int count=S.Plans.Count;
-            double w=648,h=(count==2?706:646)+(game.TreasuryOpen?51:0),x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
+            double w=648,h=(count==2?753:693)+(game.TreasuryOpen?51:0),x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
             double yy=y+113;
@@ -210,6 +210,13 @@ namespace Oprich
                 }
                 Add("yard",l,yy,r-l,49,"Открыть опричный двор");
             }
+            yy+=47;Line(l,yy,r,yy,Edge);
+            string book=S.Memorial!=0?"Помин · "+game.NameAt(S.Memorial)+"   −1 серебро":
+                "Книга мёртвых   ·   "+Standing(4,S.Values[4])+(game.PendingVictims>0?"   →   "+(S.Values[4]+game.PendingVictims):"");
+            T(book,l,yy+13,17,Hot("vow")?Light:Gold,456);
+            if(S.Memorial!=0)Values(game.MemorialChange(),l+465,yy+12,r-l-465,true,16);
+            else T("Открыть  ›",r-122,yy+12,17,Gold,122,2);
+            Add("vow",l,yy,r-l,46,"Сверить имена перед печатью");
             if(count==2){
                 Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);
                 Values(game.Shift(),l+181,yy+76,r-l-181,true,19);

@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.12.0.0")]
+[assembly: AssemblyVersion("0.13.0.0")]
 
 namespace Oprich
 {
@@ -50,11 +50,12 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-yard.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-book.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(!File.Exists(path)){
-                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-inquests.json");
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-yard.json");
+                        if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-inquests.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-treasury.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-service.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns.json");
@@ -65,7 +66,7 @@ namespace Oprich
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-yard.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-book.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
@@ -202,6 +203,7 @@ namespace Oprich
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="vow"){Show(bookFrom);page=backPage;leaves=null;return;}
             if(screen=="evidencePrint"){Show("inquests");return;}
             if(screen=="inquests"){Show(inquiryFrom);return;}
             if(screen=="prologue"){
@@ -401,7 +403,11 @@ namespace Oprich
                         Save();
                     }
                     break;
-                case "summary":case "menu":case "vow":case "restart":Show(parts[0]);break;
+                case "vow":case "echoes":OpenBook(parts[0]=="echoes");break;
+                case "leaf":case "life":case "bturn":case "bindex":case "threshold":case "rememberName":
+                    if(screen=="vow")BookCommand(parts[0],n);
+                    break;
+                case "summary":case "menu":case "restart":Show(parts[0]);break;
                 case "company":OpenRoll();break;
                 case "look":OpenRoll(n);break;
                 case "service":ledger=!ledger;servicePage=0;break;
@@ -517,6 +523,7 @@ namespace Oprich
                 if(caseId<0&&OverField(p))Magnify(n<0?1.19:1/1.19,p);
                 else if(p.Y>=H-Tray)Scroll(n);
             }
+            if(screen=="vow"){TurnBook(n);return;}
             if(screen=="company"||screen=="log"||screen=="night"||screen=="town"){
                 string target="page:"+(page+n);if(zones.Any(x=>x.Id==target))Do(target);
             }
@@ -544,6 +551,7 @@ namespace Oprich
             if(k==Key.Left||k==Key.Right)
             {
                 int step=k==Key.Right?1:-1;
+                if(screen=="vow"){TurnBook(step);return;}
                 if(screen==""){
                     int id=keyFocus.StartsWith("person:")?Int32.Parse(keyFocus.Split(':')[1]):selected;
                     var list=game.Roster();if(!list.Contains(id)){Scroll(step);return;}

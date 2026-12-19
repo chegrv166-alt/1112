@@ -32,7 +32,7 @@ namespace Oprich
         int LocalSilver() { var pick=LocalPick();return pick==null?0:pick.Silver; }
         public int ReservedExpenses
         {
-            get { return !TreasuryOpen?0:S.Plans.Sum(p=>Outlay(Chosen(p).Silver))+Outlay(LocalSilver())+Outlay(InquirySilver)+YardPrice(S.Yard); }
+            get { return !TreasuryOpen?0:S.Plans.Sum(p=>Outlay(Chosen(p).Silver))+Outlay(LocalSilver())+Outlay(InquirySilver)+YardPrice(S.Yard)+(S.Memorial==0?0:1); }
         }
         public int Spendable
         {

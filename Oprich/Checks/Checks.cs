@@ -524,6 +524,7 @@ new[]{1,1,1,2,0,2,0}
             TakeInquiryTurn(g,0,"sleeper");
             Must(g.S.Values[4]==2&&!g.FileAt(0).EchoArrived&&!g.SetInquiry(Investigate(0,"close")),"verdict seals once");
             Must(g.InquiryChange()[1]==-2,"the next turn carries news");
+            Must(g.DeadPages().Single().Slot==5&&g.NameAt(1).Contains("Горбатый"),"two names from inquest");
             TakeInquiryTurn(g,0);
             Must(g.FileAt(0).EchoArrived&&g.InquiryChange().All(x=>x==0),"delayed effects apply once");
             g.S.History[0].Inquiry.Person=3;
@@ -595,7 +596,7 @@ new[]{1,1,1,2,0,2,0}
             Must(!new Game(c,true).SetYard(Yard(Site.Stable,1))&&!g.SetYard(Yard((Site)99,1))&&
                 !g.SetYard(Yard(Site.Store,4))&&!g.SetYard(Yard(Site.Search,1,YardAction.Serve)),"reject false sites and heads");
             g.S.Version=4;
-            Must(replay.Restore(g.S)&&replay.S.Version==5&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
+            Must(replay.Restore(g.S)&&replay.S.Version==6&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
             g=replay;
             Must(g.SetYard(Yard(Site.Stable,1))&&g.Spendable==4&&!g.Free(1)&&!g.Send(0,0,1)&&
                 !g.SetYard(Yard(Site.Chapel,2))&&!g.CanInvestigate(1),"reserve officer and silver");
@@ -682,6 +683,65 @@ new[]{1,1,1,2,0,2,0}
             Must(g.YardHeads().All(h=>h<0)&&g.S.Yard==null,"new yard on restart");
             Console.WriteLine("OK: six services, appointments, dual investigations, prices, land, travel, recall, migration and 14 turns.");
         }
+        internal static void SavvaTurn(Game g)
+        {
+            Must(g.ChooseHorseshoe(1),"horseshoe letter");
+            g.S.Morning=false;
+            Must(!g.SetMemorial(1)&&g.Send(0,0,3)&&g.Send(1,0,0)&&g.Seal(0),"no news on same turn");
+        }
+        static void DeadBook(Campaign c)
+        {
+            var g=new Game(c);
+            Must(g.DeadPages().Count==0&&!g.SetMemorial(-1)&&!g.SetMemorial(1),"empty book");
+            Must(g.Send(0,2,3)&&g.DeadPages().Single().Draft&&!g.SetMemorial(1)&&g.NameAt(1)=="","draft cannot be mourned");
+            g.S.Plans.Clear();Must(g.DeadPages().Count==0,"recall removes names");
+            Must(g.Send(0,1,3)&&g.DeadPages().Count==0,"execution is not a sacrifice");
+            g=FirstNight(c,2,1);
+            Must(g.NameAt(1).Contains("Савва")&&g.NameAt(6)==""&&!g.DeadPages()[0].Arrived,"no future news");
+            SavvaTurn(g);
+            Must(g.DeadPages()[0].Fresh&&g.DeadPages()[0].Roll.Echo.Contains("свист")&&!g.SetMemorial(1),"news at night");
+            g.S.Morning=false;
+            Must(g.Accept(new Writ{Zone=0,Choice=1})&&g.Send(0,2,3)&&g.Send(1,0,2),"two pending groups");
+            var list=g.DeadPages();
+            Must(list.Count==3&&list[1].At(6).Name.StartsWith("Марфа")&&list[2].Last==11&&
+                list[2].At(11).Name.Contains("Остап")&&!g.SetMemorial(6),"plans then petition");
+            Must(g.Accept(null)&&g.DeadPages().Last().Last==10&&g.Accept(new Writ{Zone=0,Choice=1}),"replace petition");
+            int balance=g.Spendable;var before=g.Shift();
+            Must(g.SetMemorial(1)&&g.Spendable==balance-1&&!g.SetMemorial(2)&&g.SetMemorial(0)&&
+                g.Spendable==balance&&g.SetMemorial(2)&&g.Shift()[1]>before[1]&&g.Shift()[3]>before[3]&&
+                g.Shift()[4]==before[4],"prayer reserve, recall and real risk");
+            string path=Path.GetFullPath("obj/prayer.json");
+            Files.Save(g.S,path);g=new Game(c);
+            Must(Files.Load(g,path)&&g.S.Memorial==2&&g.Spendable==balance-1,"pending memorial save");
+            var expected=g.Preview(0);
+            Must(g.Seal(0)&&g.S.Values.SequenceEqual(expected.Values)&&g.S.Values[4]==11&&
+                g.DeadPages()[0].Memorial==2&&g.S.Memorial==0&&new Game(c).Restore(g.S),"one prayer per leaf");
+            g.S.Morning=false;
+            Must(!g.SetMemorial(1)&&!g.SetMemorial(11),"neither paid nor immature");
+            g.S.History.Last().Memorial=11;
+            Must(!new Game(c).Restore(g.S),"no forged memorial");
+            g=new Game(c);
+            Must(g.SetYard(Yard(Site.Chapel,1))&&g.Send(0,2,3)&&g.Send(1,0,2)&&g.Seal(1),"chapel route");
+            SavvaTurn(g);g.S.Morning=false;
+            Must(g.SetMemorial(1)&&g.MemorialChange()[3]==0&&g.MemorialChange()[1]>0&&new Game(c).Restore(g.S),"quiet chapel");
+            g=new Game(c);
+            foreach(var r in Victory){
+                if(g.S.D==4){
+                    Must(g.Send(0,2,r[2])&&g.DeadPages().Last().Title=="Дарственная"&&
+                         g.DeadPages().Last().Roll.Names.Length==6,"sixth witness only on variant");
+                    g.S.Plans.Clear();
+                }
+                Must(g.Send(r[0],r[1],r[2])&&g.Send(r[3],r[4],r[5]),"book dispatch");
+                int predicted=g.DeadPages().Sum(a=>a.Roll.Names.Length);
+                Must(predicted==g.S.Values[4]+g.PendingVictims&&g.Seal(r[6])&&g.S.Values[4]==predicted,"book count equals ritual");
+                g.S.Morning=false;
+            }
+            Must(g.NameAt(33)!=""&&g.DeadPages().All(a=>a.Arrived),"variant, threshold and epilogue");
+            g.S.Version=5;var old=new Game(c);
+            Must(old.Restore(g.S)&&old.NameAt(33)==g.NameAt(33),"rebuild old rites");
+            old.Restart();Must(old.DeadPages().Count==0,"restart clears book");
+            Console.WriteLine("OK: Book of the Dead, drafts, echoes, memorials, chapel, replay and the 33rd name.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -693,7 +753,7 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
@@ -712,6 +772,7 @@ new[]{1,1,1,2,0,2,0}
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
             new Board(new Game(c),null).DemoTreasury(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoBook(args.Contains("--screens"));
             new Board(new Game(c),null).DemoYard(args.Contains("--screens"));
             new Board(new Game(c),null).DemoInquests(args.Contains("--screens"));
             return 0;
@@ -766,6 +827,25 @@ new[]{1,1,1,2,0,2,0}
             Snapshot(capture?"Turn11":null,1366,768);
             Tap("case:0");
             Checks.Must(caseId==0,"open royal mission after restart");
+        }
+        public void DemoBook(bool capture)
+        {
+            Tap("vow");Snapshot(capture?"BookEmpty":null);Tap("close");
+            Checks.Must(game.Send(0,2,3)&&game.Send(1,0,2),"book case");
+            Tap("summary");Tap("vow");Tap("life:2");Snapshot(capture?"BookDraft":null);Tap("close");
+            Checks.Must(screen=="summary"&&game.Seal(1),"book back to report");
+            Show("night");Tap("vow");Tap("close");Checks.Must(screen=="night","return to night");
+            Checks.SavvaTurn(game);Show("night");
+            Snapshot(capture?"BookNews":null);Tap("echoes");Tap("close");Tap("close");
+            Tap("vow");Snapshot(capture?"Book":null,1366,768);
+            Tap("rememberName:1");Tap("rememberName:0");Tap("rememberName:1");Tap("close");
+            Checks.Must(game.Send(0,2,3)&&game.Send(1,0,2)&&game.Accept(new Writ{Zone=0,Choice=1}),"pending new pages");
+            Tap("summary");Snapshot(capture?"BookSummary":null);
+            Tap("vow");Tap("bturn:1");Tap("bindex");Snapshot(capture?"BookIndex":null);Tap("leaf:2");
+            Tap("close");Tap("close");
+            Checks.Must(game.Seal(0),"seal prayer");
+            Show("night");Tap("echoes");Snapshot(capture?"BookPeace":null);
+            Tap("close");Checks.Must(screen=="night","back from memorial");
         }
         public void DemoYard(bool capture)
         {
@@ -1059,6 +1139,7 @@ new[]{1,1,1,2,0,2,0}
                 }
             }
             Console.WriteLine("OK: six officers, 18 lines, portraits, personal records and assignment.");
+            Tap("vow");Tap("threshold");Checks.Must(number==33,"open the thirty-third name");Snapshot(capture?"BookEnd":null);Tap("close");
             Tap("summon");if(capture)Snapshot("Final");
             Tap("survey");Tap("locate:0");Tap("close");Tap("close");
             Tap("reset");Checks.Must(S.D==0&&game.Roster().Count==4&&screen=="prologue","Restart");

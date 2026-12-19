@@ -26,7 +26,7 @@ jobs:
           New-Item -ItemType Directory -Path $folder | Out-Null
           foreach ($mode in @("new","resume")) {
             if ($mode -eq "resume") {
-              Copy-Item obj/turn11.json "$folder/save-14-turns-yard.json" -Force
+              Copy-Item obj/turn11.json "$folder/save-14-turns-book.json" -Force
             }
             $game = Start-Process -FilePath bin/Oprich.exe -PassThru
             try {

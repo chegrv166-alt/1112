@@ -20,6 +20,7 @@ namespace Oprich
     {
         public string Id, Title, Need, Result, Echo;
         public bool Proof;
+        public DeathRoll Roll;
         public int Silver, Delay;
         public int[] Change, Fallout;
     }
@@ -60,6 +61,7 @@ namespace Oprich
                        (r.Need!=null&&f.FindLead(r.Need)==null)||Math.Abs((long)r.Silver)>8||
                        r.Delay<1||r.Change.Length!=5||r.Fallout.Length!=5||r.Fallout[4]!=0||r.Change[4]<0)
                         throw new InvalidDataException("Проверьте приговор: "+f.Title);
+                    DeathRoll.Check(r.Roll,r.Change[4],f.Title);
                 }
             }
             return files;

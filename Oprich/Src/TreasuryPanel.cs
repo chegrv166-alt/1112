@@ -15,7 +15,7 @@ namespace Oprich
             var bill=game.TreasuryTonight();
             if(bill==null){Button("close","Назад",l,y+h-76,150,46);return;}
             MoneyRow(l,y+112,330,"Серебро в сундуке",bill.Opening,Gold);
-            MoneyRow(l,y+158,330,"Приказы, сыск и двор",-bill.Spent,Paper,true);
+            MoneyRow(l,y+158,330,"Все расходы до жалованья",-bill.Spent,Paper,true);
             MoneyRow(l,y+204,330,"Можно потратить ещё",game.Spendable,Good);
             MoneyRow(l,y+250,330,"К выдаче на жалованье",bill.Wages,bill.Wages<Game.WagesDue?Red:Gold);
             Line(l,y+305,l+330,y+305,Edge);
@@ -28,6 +28,7 @@ namespace Oprich
             if(game.YardIncome>0)incoming.Add("Амбар +"+game.YardIncome);
             if(game.InquirySilver>0)incoming.Add("Сыск +"+game.InquirySilver);
             var spending=new System.Collections.Generic.List<string>();
+            if(S.Memorial!=0)spending.Add("Помин −1");
             if(game.InquirySilver<0)spending.Add("Сыск −"+(-game.InquirySilver));
             if(Game.YardPrice(S.Yard)>0)spending.Add("Двор −"+Game.YardPrice(S.Yard));
             T(String.Join("   ·   ",spending),l,y+308,15,Gold,330);

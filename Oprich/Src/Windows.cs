@@ -54,7 +54,10 @@ namespace Oprich
                 Box(l,y+310,span,70,0x52251c,143);Box(l,y+310,3,70,0xcc583a);
                 Icon("blood",l+15,y+330,25,Red);
                 int n=night.Delta[4];
-                Para("В книгу внесли "+n+" "+Word(n,"имя","имени","имён")+". "+game.Book.Whispers[S.D-1],l+54,y+320,span-68,17,Paper,52);
+                string name=game.NameAt(night.Values[4]-n+1);
+                T(name+"   ·   Новых имён в книге "+n+"   ›",l+54,y+316,18,Hot("vow")?Light:Gold,span-68);
+                Para(game.Book.Whispers[S.D-1],l+54,y+343,span-68,16,Paper,34);
+                Add("vow",l,y+310,span,70,"Открыть последнюю запись в Книге мёртвых");
             }
             Totals(l,y+395,span,S.Values);
             var promoted=night.Plans.Select(p=>p.Person)
@@ -101,6 +104,14 @@ namespace Oprich
                 Button("inquests","Сыск · "+note,l,yy+57,273,51,0,"eye");
             }
             double offset=news==null?0:286;
+            var arrival=game.DeadPages(false).FirstOrDefault(a=>a.Fresh);
+            if(arrival!=null||night.Memorial!=0){
+                string note=night.Memorial!=0?"Помин · "+game.NameAt(night.Memorial):"Весть · "+arrival.Title;
+                double space=news==null?322:190;
+                if(news!=null&&game.PendingHorseshoe)space=162;
+                Button("echoes",note,l+offset,yy+57,space-10,51,0,"book");
+                offset+=space;
+            }
             Button("close",game.PendingHorseshoe?"Впустить Марфу с Арбата":"Ход "+(S.D+1),l+offset,yy+57,span-offset,51,1,"sun");
         }
         void End()
@@ -113,11 +124,12 @@ namespace Oprich
             Wash(x+5,y+153,w-10,96,Dark,Dark,0,255);
             Cap(rite?"Чёрная книга заполнена":(win?(S.End==Game.LandEnding?"Книга закрыта":"Обет исполнен"):"Поражение")+"   ·   ход "+(S.D+1),l,y+253);
             T(rite?"Тридцать третье имя":story.Title,l,y+287,36,Light,span);
-            string body=rite?"Иван скрепил доклад печатью. Чёрная книга полна. Ты закрываешь её и слышишь, как подо льдом разом стихли все голоса. Теперь твоя очередь говорить.":story.Text;
+            string body=rite?"Иван скрепил доклад печатью. Чёрная книга полна. На тридцать третьей строке — "+game.NameAt(game.Book.Goal)+". Подо льдом стихли все голоса. Теперь твоя очередь говорить.":story.Text;
             Para(body,l,y+350,span,20,Paper,97);
             Totals(l,y+469,span,S.Values);
             var files=game.Dossiers().ToArray();
-            if(files.Length>0)Button("inquests","Архив сыска   ·   "+game.InquiryEpilogue(),l,y+557,span,49,0,"eye");
+            if(files.Length>0)Button("inquests","Архив сыска   ·   "+game.InquiryEpilogue(),l,y+557,span-248,49,0,"eye");
+            Button("vow","Книга мёртвых",l+span-236,y+557,236,49,0,"book");
             if(rite)Button("summon","Призвать Спящего",l,y+626,span,55,2,"rite");
             else{
                 Button("log","Летопись",l,y+626,177,55,0,"book");
@@ -138,6 +150,7 @@ namespace Oprich
             }
             int d=count-1-page;var e=S.History[d];var day=game.Book.Days[d];
             Button("remember","Савва и Марфа",l+196,y+55,207,42,0,"book");
+            if(e.Delta[4]>0||e.Memorial!=0)Button("vow",e.Memorial!=0?"Помин · "+game.NameAt(e.Memorial):"Книга мёртвых",l+329,y+11,286,37,0,"blood");
             T("Ход "+(d+1)+"  ·  "+CalendarDate.Range(d),l+415,y+66,20,Gold,span-415,2);
             double yy=y+117;
             for(int i=0;i<3;i++)
@@ -164,32 +177,13 @@ namespace Oprich
             Totals(l,yy+186,span,e.Values,e.Delta);
             if(count>1)Pager(l,y+h-67,span,count);else Button("close","Закрыть",l,y+h-71,span,46);
         }
-        void Vow()
-        {
-            double w=664,h=640,x=(W-w)/2,y=(H-h)/2,l=x+33,span=w-66;
-            Cover(x,y,w,h,false);
-            Pic("scene5",x+5,y+5,w-10,189);Wash(x+5,y+100,w-10,96,Dark,Dark,0,255);
-            Box(x+w-56,y+10,42,42,Dark,210);IconButton("close","close",x+w-56,y+10,"Закрыть");
-            Cap("Чёрная книга",l,y+203);T("Обет Спящему",l,y+236,34);
-            Para("«Царю расскажешь, за что они умерли. А мне запиши, как их звали. Впиши тридцать три имени. Позови меня на последней печати. Я услышу и подо льдом».",l,y+293,span,21,Light,107);
-            int left=game.VictimsLeft,pending=game.PendingVictims;
-            Icon("blood",l,y+405,25,Red);
-            T("Жертвы",l+35,y+402,21,Paper);
-            T(Standing(4,S.Values[4]),l+135,y+398,26,Light,126,1,true);
-            T(left==0?"Книга заполнена":"Ещё "+left+" "+Word(left,"имя","имени","имён"),l+270,y+403,20,Gold,span-270,2);
-            Line(l,y+446,l+span,y+446,Edge);
-            string forecast=pending==0?"Ищи знак капли в приказах и местных делах.":
-                "После печати — "+Standing(4,S.Values[4]+pending)+".";
-            Para(forecast+" Обряд можно завершить на 14-м ходу. До последней печати удержи власть и сохрани тайну.",l,y+464,span,18,Paper,75);
-            Button("close","Скрыть книгу",l,y+556,span,55,1,"book");
-        }
         void Rules()
         {
             double w=814,h=742,x=(W-w)/2,y=(H-h)/2,l=x+36,span=w-72;
             Cover(x,y,w,h);Cap("Тайный приказ   ·   "+CalendarDate.Full,l,y+29);T("Две книги",l,y+62,33);
             Para("Ты возглавляешь опричнину и ведёшь две книги. Одну раз в две недели читает Иван. В другую ты обещал к середине июля вписать "+game.Book.Goal+" имени для Спящего.",l,y+120,span,21,Light,75);
             Cap("В начале хода",l,y+212);
-            Para("Открой дело по латунному знаку. Две печати — два приказа. Если указана фамилия, опричник уже выбран. Подтверди отправку. Капля отмечает жертву Спящему. Отдельно можно решить прошение, заняться сыском и дать одно распоряжение по двору. Кнопка «Двор» справа от портретов.",l,y+244,span,18,Paper,104);
+            Para("Открой дело по латунному знаку. Две печати — два приказа. Если указана фамилия, опричник уже выбран. Подтверди отправку. Нажми на счётчик жертв, чтобы прочесть Книгу мёртвых. Отдельно можно решить прошение, заняться сыском и дать одно распоряжение по двору. Кнопка «Двор» справа от портретов.",l,y+244,span,18,Paper,104);
             Cap("К концу хода",l,y+356);
             Para("До печати посланников можно отозвать. «До» учитывает войну, поручения и оставленное дело. «После» учитывает и твой ответ. Стрелка вверх означает улучшение, вниз — ухудшение. Сама оценка может не измениться.",l,y+385,span,18,Paper,102);
             Para("«Плохо» ещё можно исправить. Если потеряешь доверие царя, поддержку церкви, войско или выдашь тайну культа, обряд тебя уже не спасёт.",l,y+494,span,18,Bad,80);
@@ -212,7 +206,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.12 / Опричный двор",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.13 / Книга мёртвых",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }
