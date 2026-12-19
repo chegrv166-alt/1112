@@ -21,6 +21,8 @@ static class Prepare
                     AppendVolume(args,source);
                 if(!File.Exists("Assets/Arbat.png"))throw new FileNotFoundException("Assets/Arbat.png");
                 args.WriteLine("/resource:Assets/Arbat.png,Arbat.png");
+                if(!File.Exists("Assets/Yard.png"))throw new FileNotFoundException("Assets/Yard.png");
+                args.WriteLine("/resource:Assets/Yard.png,Yard.png");
                 var cuts=Directory.GetFiles("Assets/woodcuts","*.png");
                 var hashes=new HashSet<string>();
                 using(var sha=SHA256.Create())

@@ -208,7 +208,7 @@ namespace Oprich
         }
         void SelectOfficer(Agent a,double right,double by,double span)
         {
-            string travel=game.OnInquiry(a.Id)?"Ведёт сыск":game.OnLeave(a.Id)?"Отпущен со двора":game.OnLandDuty(a.Id)?"Назначен поручителем":game.Away(a.Id)!=null?"Вернётся на новом ходу":null;var current=game.Job(a.Id);
+            string travel=game.OnYard(a.Id)?"Занят при дворе":game.OnInquiry(a.Id)?"Ведёт сыск":game.OnLeave(a.Id)?"Отпущен со двора":game.OnLandDuty(a.Id)?"Назначен поручителем":game.Away(a.Id)!=null?"Вернётся на новом ходу":null;var current=game.Job(a.Id);
             if(travel!=null||current==null&&S.Plans.Count==2)
                 Button("close",travel??"Обе печати заняты",right,by,span,55);
             else Button("appoint",current==null?"Выбрать "+a.To:"Открыть поручение",right,by,span,55,1);

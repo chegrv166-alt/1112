@@ -573,6 +573,105 @@ new[]{1,1,1,2,0,2,0}
             Console.WriteLine("OK: {0} files, {1} leads, {2} verdicts, reservations, comparisons, deadlines, echoes and migration.",
                 c.Inquests.Length,c.Inquests.Sum(f=>f.Leads.Length),verdicts);
         }
+        internal static YardOrder Yard(Site site,int person,YardAction action=YardAction.Build)
+        {
+            return new YardOrder{Person=person,Action=action,Site=site};
+        }
+        static void SettleYard(Game g)
+        {
+            int d=g.S.D,report=ServiceRun[d][6];
+            var preview=g.Preview(report);var money=g.TreasuryTonight();var land=g.LandTonight();
+            var replay=new Game(g.Book);
+            Must(replay.Restore(g.S)&&replay.TreasuryTonight().Same(money),"restore pending yard "+d);
+            Must(g.Seal(report)&&g.S.Yard==null&&g.S.Values.SequenceEqual(preview.Values)&&
+                 money.Same(g.S.History.Last().Bill)&&land.SequenceEqual(g.LandAt(d+1)),"seal yard "+d);
+            Must(replay.Restore(g.S)&&g.YardHeads().SequenceEqual(replay.YardHeads())&&
+                 !g.SetYard(Yard(Site.Chapel,1)),"restore after sealing "+d);
+            g.S.Morning=false;
+        }
+        static void Yards(Campaign c)
+        {
+            var g=new Game(c);var replay=new Game(c);
+            Must(!new Game(c,true).SetYard(Yard(Site.Stable,1))&&!g.SetYard(Yard((Site)99,1))&&
+                !g.SetYard(Yard(Site.Store,4))&&!g.SetYard(Yard(Site.Search,1,YardAction.Serve)),"reject false sites and heads");
+            g.S.Version=4;
+            Must(replay.Restore(g.S)&&replay.S.Version==5&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
+            g=replay;
+            Must(g.SetYard(Yard(Site.Stable,1))&&g.Spendable==4&&!g.Free(1)&&!g.Send(0,0,1)&&
+                !g.SetYard(Yard(Site.Chapel,2))&&!g.CanInvestigate(1),"reserve officer and silver");
+            Must(g.SetYard(null)&&g.Free(1)&&g.Spendable==7&&g.YardHeads().All(h=>h<0),"recall construction");
+            foreach(Site site in Enum.GetValues(typeof(Site))){
+                g=new Game(c);
+                SendServiceTurn(g,0);
+                Must(!g.SetYard(Yard(site,3))&&g.SetYard(Yard(site,1)),"build "+site);
+                Must(g.Spendable==7-Game.Services[(int)site].Price,"site cost");
+                SettleYard(g);
+                Must(g.YardHeads()[(int)site]==1&&g.Free(1)&&!g.SetYard(Yard(site,2))&&
+                    !g.SetYard(Yard(site==Site.Store?Site.Search:Site.Store,1)),"head remains available but cannot hold two offices");
+                SendServiceTurn(g,1);
+                int open=g.Spendable;var result=g.Shift();var bill=g.TreasuryTonight();
+                var a=Yard(site,1,YardAction.Serve);
+                if(site==Site.Guard){
+                    Must(!g.SetYard(a),"no early pressure");
+                    SettleYard(g);
+                    for(int d=2;d<6;d++){SendServiceTurn(g,d);SettleYard(g);}
+                    SendServiceTurn(g,6);
+                    Must(g.SetYard(a)&&!g.CanPost(1)&&g.LandTonight()[g.LandPressure(6)]>0,"guard intercepts writs");
+                    SettleYard(g);
+                    Must(g.LandActive(7),"guard opens struggle");
+                    continue;
+                }
+                if(site==Site.Search){
+                    Must(!g.SetYard(a),"a real trail required");
+                    a.Lead=g.YardTrails(1).First();
+                }
+                Must(g.SetYard(a)&&g.Spendable==open-(site==Site.Search?0:1),"working cost "+site);
+                if(site==Site.Store)Must(g.TreasuryTonight().Closing==bill.Closing+2&&g.Spendable<open,"store receipts delayed");
+                if(site==Site.Chapel)Must(g.Shift()[1]>result[1]&&g.Shift()[3]<result[3],"memorial");
+                if(site==Site.Scribes)Must(!g.Shift().SequenceEqual(result)&&Game.Omission(g.See(2),a).SequenceEqual(g.See(2).Omit.Select(v=>v/2)),"scribe loss");
+                SettleYard(g);
+                if(site==Site.Stable)Must(g.Free(2)&&!g.Free(1),"remounts cover road but not the tsar's decree");
+                if(site==Site.Search)Must(g.FileAt(a.Lead.File).Has(a.Lead.Step),"service clue arrives");
+                Must(g.SetYard(Yard(site,0,YardAction.Replace)),"new head");
+                SendServiceTurn(g,2);SettleYard(g);
+                Must(g.YardHeads()[(int)site]==0&&!g.SetYard(a),"old head cannot issue a command");
+                g.S.History[0].Yard.Person=3;
+                Must(!new Game(c).Restore(g.S),"reject forged staffing");
+            }
+            g=new Game(c);
+            for(int d=0;d<Campaign.Turns;d++){
+                SendServiceTurn(g,d);
+                if(d==0)Must(g.SetYard(Yard(Site.Search,1)),"raise search office");
+                if(d==2)Must(g.SetYard(Yard(Site.Chapel,0)),"second site");
+                if(d==4){
+                    var a=Yard(Site.Search,1,YardAction.Serve);
+                    a.Lead=g.YardTrails(1).First();
+                    var f=g.FileAt(a.Lead.File);
+                    var other=g.YardTrails(0).First(t=>t.File==f.Index&&t.Step!=a.Lead.Step);
+                    var same=Investigate(f.Index,a.Lead.Step,0);
+                    var verdict=Investigate(f.Index,f.File.Rulings.First(f.CanRule).Id);
+                    Must(g.SetInquiry(same)&&!g.SetYard(a)&&g.SetInquiry(null),"no duplicate lead from yard");
+                    Must(g.SetInquiry(verdict)&&!g.SetYard(a)&&g.SetInquiry(null),"no second search after ruling");
+                    Must(g.SetYard(a)&&!g.SetInquiry(same)&&!g.SetInquiry(verdict)&&g.SetInquiry(other),"two distinct leads only");
+                    var path=Path.GetFullPath("obj/yard.json");Files.Save(g.S,path);
+                    g=new Game(c);
+                    Must(Files.Load(g,path)&&g.S.Yard.Lead.Step==a.Lead.Step&&g.S.Inquiry.Step==other.Step,"round trip pending double inquiry");
+                    SettleYard(g);
+                    Must(g.FileAt(f.Index).Dates.Count(t=>t==5)==2,"both clues appear on one date");
+                    continue;
+                }
+                if(d==6)Must(g.SetYard(Yard(Site.Store,5)),"third site");
+                if(d==7)Must(!g.SetYard(Yard(Site.Scribes,4)),"three plots only");
+                if(d>=8&&d<=10)Must(g.SetYard(Yard(Site.Store,5,YardAction.Serve)),"finance long campaign");
+                if(d==13)Must(!g.SetYard(Yard(Site.Chapel,2,YardAction.Replace))&&
+                    !g.SetYard(Yard(Site.Store,5,YardAction.Serve))&&g.SetYard(Yard(Site.Chapel,0,YardAction.Serve)),"final turn");
+                SettleYard(g);
+            }
+            Must(g.S.End!=""&&g.S.History.Count==14,"whole campaign with three services");
+            g.Restart();
+            Must(g.YardHeads().All(h=>h<0)&&g.S.Yard==null,"new yard on restart");
+            Console.WriteLine("OK: six services, appointments, dual investigations, prices, land, travel, recall, migration and 14 turns.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -584,7 +683,7 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
@@ -603,6 +702,7 @@ new[]{1,1,1,2,0,2,0}
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
             new Board(new Game(c),null).DemoTreasury(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoYard(args.Contains("--screens"));
             new Board(new Game(c),null).DemoInquests(args.Contains("--screens"));
             return 0;
         }
@@ -656,6 +756,28 @@ new[]{1,1,1,2,0,2,0}
             Snapshot(capture?"Turn11":null,1366,768);
             Tap("case:0");
             Checks.Must(caseId==0,"open royal mission after restart");
+        }
+        public void DemoYard(bool capture)
+        {
+            Tap("yard");Tap("ysite:0");Tap("ychief:1");
+            Snapshot(capture?"Yard":null,1366,768);
+            Tap("treasury");Tap("close");Tap("yconfirm");
+            Checks.Must(screen==""&&game.OnYard(1)&&S.Plans.Count==0,"build directly from map");
+            Tap("person:1");Tap("ycancel");Tap("close");
+            Checks.Must(game.Free(1),"cancel from the portrait");
+            Checks.SendServiceTurn(game,0);
+            Tap("summary");Tap("yard");Tap("ysite:2");Tap("ychief:1");Tap("yconfirm");
+            Checks.Must(screen=="summary"&&game.OnYard(1),"yard from summary");
+            Snapshot(capture?"YardSummary":null);
+            Tap("close");
+            Checks.Must(game.Seal(Checks.ServiceRun[0][6]),"build via summary");
+            Show("night");Snapshot(capture?"YardNight":null);
+            S.Morning=false;Show("");
+            Tap("yard");Tap("ytrail:1");Snapshot(capture?"YardSearch":null);
+            Tap("yconfirm");Tap("inquests");Tap("itabs:2");Snapshot(null);Tap("close");
+            Checks.Must(S.Yard.Lead!=null&&screen=="","yard and desk agree");
+            Tap("yard");Tap("ycancel");Tap("ychief:2");Tap("yconfirm");
+            Checks.Must(S.Yard.Action==YardAction.Replace&&S.Yard.Person==2,"replace chief");
         }
         public void DemoInquests(bool capture)
         {

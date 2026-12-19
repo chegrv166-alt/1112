@@ -66,7 +66,7 @@ namespace Oprich
                     Portrait(job.Person,dx,y+70,65);
                     Add("look:"+job.Person,dx,y+70,65,65,"Послужной список");
                     T(game.Agent(job.Person).FullName,dx+80,y+78,23,Light,cw-80);
-                    T(town.Far?"Дальний путь":"Вернётся на новом ходу",dx+80,y+110,16,Muted);
+                    T(town.Far&&game.Running(Site.Stable)?"Сменные кони":town.Far?"Дальний путь":"Вернётся на новом ходу",dx+80,y+110,16,Muted);
                     T(game.Chosen(job).Name,dx,y+158,21,Light,cw);
                     Values(game.Impact(job),dx,y+196,cw);
                     Para("Приказ можно отменить до доклада царю.",dx,y+237,cw,17,Muted);
@@ -75,7 +75,7 @@ namespace Oprich
                 else
                 {
                     T("Обе печати заняты",dx,y+103,25,Light);
-                    Values(c.Omit,dx,y+152,cw);
+                    Values(Game.Omission(c,S.Yard),dx,y+152,cw);
                     Para("Можно отозвать одного из посланников и поручить ему это дело.",dx,y+203,cw,19);
                 }
                 Button(S.Plans.Count==2?"summary":"close",S.Plans.Count==2?"Сверить поручения":"Вернуться к карте",x+20,y+372,w-40,55,1);
@@ -108,7 +108,7 @@ namespace Oprich
                     continue;
                 }
                 if(busy){
-                    string why=game.OnInquiry(who)?"ведёт сыск":game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    string why=game.OnYard(who)?"занят при дворе":game.OnInquiry(who)?"ведёт сыск":game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
                     Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
                     continue;
@@ -125,7 +125,7 @@ namespace Oprich
                 if(cover!=0)helpText+=cover<0?" В этом округе у тебя есть прикрытие.":" В этом округе управа настороже.";
                 Add(cmd,dx-5,yy,cw+6,rh,helpText);
             }
-            T("Без приказа",dx,y+317,17,Muted);Values(c.Omit,dx+118,y+317,cw-120,true,16);
+            T("Без приказа",dx,y+317,17,Muted);Values(Game.Omission(c,S.Yard),dx+118,y+317,cw-120,true,16);
             double bx=x+w-278,by=y+431;
             var chosen=game.FindOrder(i,action)??c.Orders.First(o=>!o.Agent.HasValue);
             Para(town.Name+"  →  "+Lower(chosen.Name),x+21,by+9,bx-x-38,19,Paper,52);
@@ -141,14 +141,14 @@ namespace Oprich
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
             T("Отправить "+a.To,bx+8,by+6,20,fg,242,1);
-            T(town.Far&&!game.FinalTurn?"Пропустит следующий ход":"Вернётся на новом ходу",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
+            T(town.Far&&game.Running(Site.Stable)?"Сменные кони":town.Far&&!game.FinalTurn?"Пропустит следующий ход":"Вернётся на новом ходу",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
             if(game.CanPayOrder(chosen))Add("send",bx,by,258,60);
             else { Box(bx,by,258,60,Dark,220);T("Не хватает серебра",bx,by+19,17,Red,258,1);Add("treasury",bx,by,258,60); }
         }
         void Summary()
         {
             int count=S.Plans.Count;
-            double w=648,h=count==2?706:646,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
+            double w=648,h=(count==2?706:646)+(game.TreasuryOpen?51:0),x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
             double yy=y+113;
@@ -165,12 +165,12 @@ namespace Oprich
                 IconButton("undo:"+p.Case,"back",r-45,yy+18,"Отозвать поручение");
                 yy+=83;
             }
-            Cap("Без приказа",l,yy+9);yy+=37;
+            Cap(game.Running(Site.Scribes)?"Без приказа   ·   Потери вдвое меньше":"Без приказа",l,yy+9);yy+=37;
             for(int i=0;i<3;i++)if(game.At(i)==null){
                 var c=game.See(i);string id="case:"+i;
                 if(Hot(id))Box(l,yy,r-l,50,Edge,126);
                 T(game.Town(i).Name+"  ·  "+c.Name,l,yy+11,19,Light,368);
-                Values(c.Omit,l+384,yy+13,r-l-384,true);
+                Values(Game.Omission(c,S.Yard),l+384,yy+13,r-l-384,true);
                 Add(id,l,yy,r-l,50);Line(l,yy+49,r,yy+49,Edge);yy+=52;
             }
             T("Война   ·   "+game.Day.Front,l,yy+14,18,Muted);Values(game.War(),l+390,yy+14,r-l-390,true);
@@ -198,6 +198,17 @@ namespace Oprich
                 T("Сыск   ·   "+msg,l,yy+13,17,Hot("inquests")?Light:due!=null&&S.Inquiry==null?Red:Gold,413);
                 Values(game.InquiryChange(),l+420,yy+13,r-l-420,true,16);
                 Add("inquests",l,yy,r-l,49,"Открыть сыскной приказ");
+            }
+            if(game.TreasuryOpen){
+                yy+=51;Line(l,yy,r,yy,Edge);
+                string msg=S.Yard==null?"Выбрать службу":game.YardTitle(S.Yard);
+                T("Двор   ·   "+msg,l,yy+13,17,Hot("yard")?Light:Gold,465);
+                if(S.Yard!=null){
+                    int silver=game.YardIncome-Game.YardPrice(S.Yard);
+                    if(silver!=0)T(SilverLabel(silver),l+470,yy+13,16,Paper,r-l-470,2);
+                    else Values(game.YardChange(),l+470,yy+13,r-l-470,true,15);
+                }
+                Add("yard",l,yy,r-l,49,"Открыть опричный двор");
             }
             if(count==2){
                 Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);

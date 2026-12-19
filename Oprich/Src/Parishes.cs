@@ -93,7 +93,7 @@ namespace Oprich
                     var order=p==null?null:Chosen(p,d);
                     yield return new Trace{Day=d+1,Town=c.Town,Kind=p==null?3:order.Kind,Case=c.Name,
                         Caption=p==null?c.OmitMark:order.Mark,Action=p==null?"Без приказа":Agent(p.Person).Name+" · "+order.Name,
-                        Delta=p==null?c.Omit:Impact(p,d)};
+                        Delta=p==null?Omission(c,past.Yard):Impact(p,d)};
                 }
                 if(past.Writ!=null){
                     var local=Local(past.Writ.Zone,d);

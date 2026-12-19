@@ -19,14 +19,14 @@ namespace Oprich
         {
             var today=game.LandAt(S.D);var next=game.LandTonight();
             int target=game.LandPressure(S.D);
-            bool active=game.LandActive(S.D)||S.Posting!=null;
+            bool active=game.LandActive(S.D)||S.Posting!=null||game.Running(Site.Guard);
             double w=1090,h=735,x=(W-w)*.5,y=(H-h)*.5,l=x+36,r=x+566;
             Cover(x,y,w,h);
             Cap("Грамоты и поручители  ·  Ход "+(S.D+1),l,y+27,460);
             T("Борьба за земли",l,y+54,37,Light,500);
             T("Опора после печати: "+next.Count(v=>v>=Game.LandHold)+" из "+Game.LandGoal,
                 r,y+62,20,Gold,w-625,2);
-            Para("Земская управа разошлёт грамоты в этот округ: "+game.RegionName(target)+". Посланник там сорвёт рассылку.",l,y+114,w-100,18,Paper,48);
+            Para(game.Running(Site.Guard)?"Караул перехватит грамоты. Власть укрепится в округе «"+game.RegionName(target)+"».":"Земская управа разошлёт грамоты в этот округ: "+game.RegionName(target)+". Посланник там сорвёт рассылку.",l,y+114,w-100,18,Paper,48);
             Line(l,y+170,x+w-36,y+170,Edge);
             for(int i=0;i<game.RegionCount;i++){
                 double yy=y+192+i*82;

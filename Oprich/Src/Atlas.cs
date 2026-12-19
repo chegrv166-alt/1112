@@ -114,7 +114,7 @@ namespace Oprich
                     var job=game.At(ci);
                     tip=town.Name+" · "+game.PlaceName(j,S.D)+"\n"+game.See(ci).Name;
                     if(job!=null)tip+=" · "+game.Agent(job.Person).Name;
-                    else if(town.Far&&!game.FinalTurn)tip+=". Дальняя дорога займёт и следующий ход.";
+                    else if(town.Far&&!game.FinalTurn)tip+=game.Running(Site.Stable)?". На ямах ждут сменные кони.":". Дальняя дорога займёт и следующий ход.";
                     msg=job!=null?game.Agent(job.Person).Name:S.Plans.Count<2?game.See(ci).Name:"Без приказа";
                 }else if(z>=0){
                     tip+="\n"+game.Local(z).Title+". Местное дело без посланника.";

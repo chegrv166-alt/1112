@@ -172,6 +172,7 @@ namespace Oprich
     public class Entry
     {
         public InquiryOrder Inquiry;
+        public YardOrder Yard;
         public bool BreakReserve;
         public TreasuryBill Bill;
         public Plan[] Plans;
@@ -183,8 +184,9 @@ namespace Oprich
     }
     public class State
     {
-        public int Version = 4, D, TrainingStart, TreasuryStart, InquiryStart=1;
+        public int Version = 5, D, TrainingStart, TreasuryStart, InquiryStart=1;
         public InquiryOrder Inquiry;
+        public YardOrder Yard;
         public List<int> Connections=new List<int>();
         public bool BreakReserve;
         public int Intro; // One-based page. Zero in existing saves and after the prologue.
@@ -314,13 +316,14 @@ namespace Oprich
         }
         public Plan At(int i) { return S.Plans.Find(p => p.Case == i); }
         public Plan Job(int id) { return S.Plans.Find(p => p.Person == id); }
-        public string Away(int id) { return OnInquiry(id)?"На сыске":RoadAway(id)??(id>=0&&CollectingOfficer()==id?"За жалованьем":null); }
+        public string Away(int id) { return OnYard(id)?"При дворе":OnInquiry(id)?"На сыске":RoadAway(id)??(id>=0&&CollectingOfficer()==id?"За жалованьем":null); }
         string RoadAway(int id)
         {
             if (S.D == 0 || S.History.Count < S.D) return null;
             Entry e = S.History[S.D - 1];
             var special = Book.Days[S.D - 1].Decree;
             if (special != null && e.Key == special.Key && special.Agent == id) return special.Job;
+            if(e.Yard!=null&&e.Yard.Runs(Site.Stable))return null;
             foreach (var p in e.Plans)
                 if (p.Person == id && Town(p.Case, S.D - 1).Far) return "Из " + Town(p.Case, S.D - 1).From;
             return null;
@@ -359,7 +362,7 @@ namespace Oprich
         public int[] Shift()
         {
             int ignored = Enumerable.Range(0, 3).Single(i => At(i) == null);
-            return Sum(Impact(S.Plans[0]), Impact(S.Plans[1]), See(ignored).Omit, War(), LocalChange(), WageEffect(), InquiryChange());
+            return Sum(Impact(S.Plans[0]), Impact(S.Plans[1]), Omission(See(ignored),S.Yard), YardChange(), War(), LocalChange(), WageEffect(), InquiryChange());
         }
         public List<Response> Reports()
         {
@@ -388,7 +391,7 @@ namespace Oprich
             if (v[2] <= 0) return Day.Front == "Крым" ? "south" : "west";
             if(!FinalTurn)return "";
             if(v[4] >= Book.Goal)return "rite";
-            return (LandActive(S.D) || S.Posting!=null) && LandTonight().Count(x=>x>=LandHold)>=LandGoal ? LandEnding : "late";
+            return (LandActive(S.D) || S.Posting!=null || Running(Site.Guard)) && LandTonight().Count(x=>x>=LandHold)>=LandGoal ? LandEnding : "late";
         }
         public Forecast Preview(int index)
         {
@@ -404,10 +407,10 @@ namespace Oprich
             if (S.Plans.Count != 2 || S.End != "" || index < 0 || index >= Reports().Count) return false;
             var f = Preview(index);
             S.History.Add(new Entry { Plans = S.Plans.ToArray(), Writ = S.Writ, Posting = S.Posting, Leave = S.Leave, BreakReserve=S.BreakReserve, Bill=TreasuryTonight(), Key = f.Report.Key, Title = f.Report.Title,
-                Inquiry=S.Inquiry, Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
+                Inquiry=S.Inquiry, Yard=S.Yard, Text = f.Report.Reply, Delta = f.Delta, Values = f.Values });
             S.Values = f.Values;
             S.End = f.End;
-            S.Plans.Clear(); S.Writ = null; S.Posting = null; S.Leave=null; S.Inquiry=null; S.BreakReserve=false;
+            S.Plans.Clear(); S.Writ = null; S.Posting = null; S.Leave=null; S.Inquiry=null; S.Yard=null; S.BreakReserve=false;
             if (S.End == "") { S.D++; S.Morning = true; }
             return true;
         }
@@ -420,7 +423,7 @@ namespace Oprich
         // Recreate a save by replaying the player's choices. Reject incomplete or contradictory files.
         public bool Restore(State saved)
         {
-            if (saved==null || (saved.Version<1||saved.Version>4) || saved.D<0 || saved.D>=Book.Days.Length ||
+            if (saved==null || (saved.Version<1||saved.Version>5) || saved.D<0 || saved.D>=Book.Days.Length ||
                 saved.History==null || saved.History.Count>Book.Days.Length || saved.Plans==null) return false;
             // Old journals replay under the old rules, then inherit service credit at the next open turn.
             int start=saved.Version==1?saved.History.Count+1:saved.TrainingStart;
@@ -431,9 +434,10 @@ namespace Oprich
             if(inquiry<treasury||inquiry>saved.History.Count+2||saved.History.Any(e=>e==null)||
                (saved.Version<4&&(saved.Inquiry!=null||saved.History.Any(e=>e.Inquiry!=null)||
                    (saved.Connections!=null&&saved.Connections.Count>0))))return false;
-            if(saved.Version==4&&(saved.Connections==null||saved.Connections.Any(i=>i<0||i>=Book.Inquests.Length)||
+            if(saved.Version>=4&&(saved.Connections==null||saved.Connections.Any(i=>i<0||i>=Book.Inquests.Length)||
                 saved.Connections.Distinct().Count()!=saved.Connections.Count))return false;
-            if(saved.Inquiry!=null&&(saved.Intro!=0||saved.Morning||saved.End!=""))return false;
+            if(saved.Version<5&&(saved.Yard!=null||saved.History.Any(e=>e.Yard!=null)))return false;
+            if((saved.Inquiry!=null||saved.Yard!=null)&&(saved.Intro!=0||saved.Morning||saved.End!=""))return false;
             if(treasury<1||treasury>saved.History.Count+2||
                 (saved.Version<3&&(saved.BreakReserve||saved.History.Any(e=>e==null||e.BreakReserve||e.Bill!=null))))return false;
             if(start<1 || start>saved.History.Count+1 ||
@@ -445,7 +449,7 @@ namespace Oprich
             probe.S.TrainingStart=start;probe.S.TreasuryStart=treasury;
             probe.S.InquiryStart=inquiry;
             // Comparing is free. A verdict still requires both reports on its own turn.
-            if(saved.Version==4)probe.S.Connections.AddRange(saved.Connections);
+            if(saved.Version>=4)probe.S.Connections.AddRange(saved.Connections);
             foreach (var e in saved.History)
             {
                 if (e==null || e.Plans==null || e.Plans.Length != 2 || (e.BreakReserve&&!probe.SetReserve(true)) || !probe.Accept(e.Writ)) return false;
@@ -453,6 +457,7 @@ namespace Oprich
                 if(e.Posting!=null && !probe.Post(e.Posting))return false;
                 if(e.Leave!=null && !probe.SetLeave(e.Leave))return false;
                 if(e.Inquiry!=null && !probe.SetInquiry(e.Inquiry))return false;
+                if(e.Yard!=null&&!probe.SetYard(e.Yard))return false;
                 int index = probe.Reports().FindIndex(x => x.Key == e.Key);
                 if (!probe.Seal(index) || !probe.S.Values.SequenceEqual(e.Values)) return false;
                 var bill=probe.S.History.Last().Bill;
@@ -471,6 +476,7 @@ namespace Oprich
             if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting)) || (saved.Leave!=null&&!probe.SetLeave(saved.Leave))) return false;
             if(probe.S.Connections.Any(i=>!probe.FileAt(i).CanLink))return false;
             if(saved.Inquiry!=null&&!probe.SetInquiry(saved.Inquiry))return false;
+            if(saved.Yard!=null&&!probe.SetYard(saved.Yard))return false;
             probe.S.MetGrooms = saved.MetGrooms || probe.S.D==0 && probe.At(0)!=null;
             probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;

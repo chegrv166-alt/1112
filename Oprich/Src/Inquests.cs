@@ -84,6 +84,10 @@ namespace Oprich
             Known=Turn>=File.First&&Turn>=s.InquiryStart&&File.Last>=s.InquiryStart;
             if(!Known)return;
             for(int d=0;d<s.History.Count;d++){
+                var yard=s.History[d].Yard;
+                if(yard!=null&&yard.Lead!=null&&yard.Lead.File==index){
+                    Evidence.Add(yard.Lead);Dates.Add(d+1);
+                }
                 var a=s.History[d].Inquiry;
                 if(a==null||a.File!=index)continue;
                 var r=File.FindRuling(a.Step);
@@ -167,10 +171,10 @@ namespace Oprich
             var f=FileAt(a.File);
             if(a.Person==-1){
                 var r=f.File.FindRuling(a.Step);
-                if(!f.CanRule(r)||Outlay(r.Silver)>Spendable)return false;
+                if(YardConflict(a.File,null)||!f.CanRule(r)||Outlay(r.Silver)>Spendable)return false;
             }else{
                 var l=f.File.FindLead(a.Step);
-                if(!f.CanSeek(l)||!CanInvestigate(a.Person)||InquiryPrice(l,a.Person)>Spendable)return false;
+                if(YardConflict(a.File,a.Step)||!f.CanSeek(l)||!CanInvestigate(a.Person)||InquiryPrice(l,a.Person)>Spendable)return false;
             }
             S.Inquiry=new InquiryOrder{File=a.File,Step=a.Step,Person=a.Person};
             return true;

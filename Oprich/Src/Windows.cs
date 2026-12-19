@@ -43,7 +43,7 @@ namespace Oprich
         {
             var night=S.History.Last();var people=game.Newcomers();
             bool addition=people.Count>0;
-            double w=716,h=addition?778:624,x=(W-w)/2,y=(H-h)/2,l=x+33,span=w-66;
+            double w=716,h=(addition?778:624)+(night.Yard==null?0:34),x=(W-w)/2,y=(H-h)/2,l=x+33,span=w-66;
             Cover(x,y,w,h,false);
             Pic("scene4",x+5,y+5,w-10,134,.43);
             Wash(x+5,y+65,w-10,75,Dark,Dark,0,255);
@@ -85,13 +85,19 @@ namespace Oprich
                 if(people.Count>1)Pager(l+275,y+486,span-275,people.Count);
             }
             double yy=y+h-132;
+            if(night.Yard!=null){
+                var a=night.Yard;var service=Game.Services[(int)a.Site];
+                string newsText=a.Action==YardAction.Serve?service.Account:
+                    service.Name+"   ·   "+game.Agent(a.Person).FullName+" принял службу.";
+                T(newsText,l,yy-28,16,Good,span);
+            }
             Line(l,yy,l+span,yy,Edge);
             T("Царь ждёт вестей из "+game.Town(game.Day.Want).From,l,yy+15,18,Gold,385);
             T("Война   ·   "+game.Day.Front,l+385,yy+16,16,Muted,170,2);
             Values(game.War(),l+558,yy+15,span-558,true,16);
             var news=LatestDispatch();
             if(news!=null){
-                string note=night.Inquiry!=null&&night.Inquiry.Person>=0?"Новая улика":news.EchoArrived?"Поздняя весть":news.Expired?"Срок истёк":news.Verdict!=null?"Приговор":"Новое дело";
+                string note=news.Dates.Contains(S.History.Count)?"Новая улика":news.EchoArrived?"Поздняя весть":news.Expired?"Срок истёк":news.Verdict!=null?"Приговор":"Новое дело";
                 Button("inquests","Сыск · "+note,l,yy+57,273,51,0,"eye");
             }
             double offset=news==null?0:286;
@@ -141,7 +147,7 @@ namespace Oprich
                 Line(l,yy,l+span,yy,Edge);
                 T(game.Town(i,d).Name+"   ·   "+(p==null?"Без приказа":game.Agent(p.Person).Name),l,yy+10,19,Gold,315);
                 T(p==null?c.Name:game.Chosen(p,d).Name,l,yy+39,17,Paper,327);
-                Values(p==null?c.Omit:game.Impact(p,d),l+335,yy+26,span-335,true,16);
+                Values(p==null?Game.Omission(c,e.Yard):game.Impact(p,d),l+335,yy+26,span-335,true,16);
                 yy+=73;
             }
             Line(l,yy,l+span,yy,Edge);
@@ -152,8 +158,9 @@ namespace Oprich
                 T(game.Book.Towns[local.Town].Name+"  ·  "+pick.Text,l,yy+11,17,Gold,417);
                 Values(pick.Cost,l+429,yy+11,span-429,true,16);
             }
-            Cap(e.Title,l,yy+55);Para(e.Text,l,yy+85,span,19,Paper,e.Inquiry==null?86:64);
-            if(e.Inquiry!=null)T("Сыск · "+game.InquiryTitle(e.Inquiry),l,yy+153,16,Gold,span);
+            Cap(e.Title,l,yy+55);Para(e.Text,l,yy+85,span,19,Paper,e.Inquiry==null&&e.Yard==null?86:64);
+            if(e.Inquiry!=null)T("Сыск · "+game.InquiryTitle(e.Inquiry),l,yy+153,16,Gold,e.Yard==null?span:320);
+            if(e.Yard!=null)T(game.YardTitle(e.Yard),l+(e.Inquiry==null?0:330),yy+153,16,Gold,e.Inquiry==null?span:span-330);
             Totals(l,yy+186,span,e.Values,e.Delta);
             if(count>1)Pager(l,y+h-67,span,count);else Button("close","Закрыть",l,y+h-71,span,46);
         }
@@ -205,7 +212,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.11.2 / Тайный сыск",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.12 / Опричный двор",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

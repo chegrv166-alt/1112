@@ -18,5 +18,5 @@ set "DATA=/resource:Content\Inquests.json,Inquests.json /resource:Content\Campai
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /define:VERIFY /target:exe /out:obj\Check.exe Src\*.cs Checks\Checks.cs || exit /b 1
 obj\Check.exe %* || exit /b 1
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /target:winexe /win32icon:obj\seal.ico /win32manifest:Src\app.manifest /out:bin\Oprich.exe Src\*.cs || exit /b 1
->bin\0.11.2-arbat.ok echo 0.11.2-arbat
+>bin\0.12-yard.ok echo 0.12-yard
 echo Built bin\Oprich.exe

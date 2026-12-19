@@ -50,6 +50,7 @@ namespace Oprich
                 else if(screen=="inquests") InquestDesk();
                 else if(screen=="evidencePrint") EvidencePrint();
                 else if(screen=="treasury") TreasuryPanel();
+                else if(screen=="yard") YardPanel();
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();
                 else if(screen=="local") HearingPanel();
@@ -187,10 +188,14 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=game.OnInquiry(id)?game.InquiryTitle(S.Inquiry)+" · Нажми, чтобы открыть сыск.":game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):game.OnLeave(id)?"Отпущен со двора":p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
+                string note=game.OnYard(id)?game.YardTitle(S.Yard)+" · Нажми, чтобы открыть двор.":game.OnInquiry(id)?game.InquiryTitle(S.Inquiry)+" · Нажми, чтобы открыть сыск.":game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):game.OnLeave(id)?"Отпущен со двора":p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
-            double bx=W-235,by=y+55;
+            double bx=W-235,by=y+(game.TreasuryOpen?82:55);
+            if(game.TreasuryOpen){
+                int count=game.YardHeads().Count(h=>h>=0);
+                Button("yard",S.Yard==null?"Двор   ·   "+count+" из "+Game.Plots:"Двор   ·   К печати",bx,y+26,207,46,S.Yard==null?0:1,"book");
+            }
             if(ready)Wash(bx,by,207,87,Hot("summary")?0xb94628:0x9d341f,0x622013);
             else Haze(bx+103,by+43,188,88,0xffedc4,248);
             int accent=ready?Gold:Hot("summary")?Terracotta:Ink;

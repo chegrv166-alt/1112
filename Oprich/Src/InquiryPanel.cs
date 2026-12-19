@@ -43,7 +43,7 @@ namespace Oprich
             var f=game.FileAt(i);if(!f.Known)return;
             fileNo=i;
             var list=f.File.Leads;
-            trail=Array.FindIndex(list,l=>f.CanSeek(l));
+            trail=Array.FindIndex(list,l=>f.CanSeek(l)&&!game.YardConflict(i,l.Id));
             sentence=Array.FindIndex(f.File.Rulings,r=>f.CanRule(r));
             firstClue=f.Evidence.Count-1;secondClue=-1;pairMessage="";
             secondPrint=f.Has(f.File.Illustration);
@@ -160,7 +160,7 @@ namespace Oprich
                     T(f.Turn<f.File.First?"Откроется на ходу "+f.File.First:"До начала сыска",x+12,b+46,15,Muted,w-24);
                     continue;
                 }
-                bool picked=i==fileNo,queued=S.Inquiry!=null&&S.Inquiry.File==i;
+                bool picked=i==fileNo,queued=S.Inquiry!=null&&S.Inquiry.File==i||game.YardConflict(i,null);
                 bool urgent=f.Open&&f.File.Last==f.Turn;
                 Box(x,b,w,85,picked?0x513924:Hot(id)?0x443423:0x2d251e);
                 if(picked)Box(x,b,3,85,Gold);
@@ -173,7 +173,7 @@ namespace Oprich
                 Add(id,x,b,w,85,News(f,S.History.Count)?"К делу подшита новая запись.":"");
             }
             Line(x,y+509,x+w,y+509,Edge);
-            Para(S.End!=""?game.InquiryEpilogue():"За ход можно проверить один след или вынести один приговор. Обе печати остаются для приказов.",x,y+526,w,17,Paper,80);
+            Para(S.End!=""?game.InquiryEpilogue():"За ход — один след или приговор. Сыскной избе во дворе можно поручить ещё один след.",x,y+526,w,17,Paper,80);
             Button("close",inquiryFrom=="end"?"К развязке":inquiryFrom=="night"?"К докладу":inquiryFrom=="summary"?"К поручениям":"К карте",x,y+621,w,49,0,"back");
         }
         void CaseSheet(Dossier f,double x,double y,double w)
@@ -214,12 +214,13 @@ namespace Oprich
             Para(f.Dispatch,x,y,w,17,Paper,67);
             for(int i=0;i<f.File.Leads.Length;i++){
                 var a=f.File.Leads[i];string id="itrail:"+i;
-                bool can=f.CanSeek(a),pick=i==trail;
+                bool assigned=game.YardConflict(f.Index,a.Id);
+                bool can=f.CanSeek(a)&&!assigned,pick=i==trail;
                 double b=y+77+55*i;
                 Box(x,b,w,51,pick?0x503822:can&&Hot(id)?0x453222:0x2d251e);
                 if(pick)Box(x,b,3,51,Gold);
                 T(a.Title,x+12,b+4,18,can?Light:Muted,w-24);
-                string info=f.Has(a.Id)?"В деле · "+a.Name:
+                string info=assigned?"Этот след проверяет сыскная изба":f.Has(a.Id)?"В деле · "+a.Name:
                     a.Until>0&&a.Until<f.Turn?"След оборвался":
                     !can?"Нужна улика «"+f.File.FindLead(a.Need).Name+"»":
                     a.Kind+"  ·  "+game.Agent(a.Expert).Name+(a.Until>0?"  ·  до хода "+a.Until+" вкл.":"");
@@ -299,6 +300,10 @@ namespace Oprich
                 }
                 return;
             }
+            if(game.YardConflict(f.Index,null)){
+                Para("Глава сыскной избы ещё собирает улики. Дождись его возвращения или отмени распоряжение во дворе.",x,y+20,w,19,Gold,150);
+                return;
+            }
             int row=0;
             bool masked=false;
             for(int i=0;i<f.File.Rulings.Length;i++){
@@ -335,6 +340,9 @@ namespace Oprich
                 Button("irecall","Отозвать до печати",x,y+37,w,45,0,"back");return;
             }
             if(!f.Open){T("Дело передано в архив",x,y+27,18,Muted,w,1);return;}
+            if(game.YardConflict(f.Index,null)&&(inquiryTab!=0||trail<0)){
+                T("Сыскная изба пришлёт улику после печати.",x,y+27,17,Gold,w,1);return;
+            }
             if(inquiryTab==1||inquiryTab==0&&trail<0){
                 Button("itabs:2","Перейти к приговору",x,y+25,w,49,1,"seal");return;
             }
