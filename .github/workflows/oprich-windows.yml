@@ -1,0 +1,27 @@
+name: Oprich Windows
+on:
+  push:
+    branches: [codex/oprich-win-startup]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wpf:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the campaign and WPF windows
+        working-directory: Oprich
+        shell: cmd
+        run: build.cmd --screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Oprich-Windows
+          path: |
+            Oprich/bin/Oprich.exe
+            Oprich/obj/*.png
+          retention-days: 2
