@@ -89,7 +89,13 @@ namespace Oprich
             T("Царь ждёт вестей из "+game.Town(game.Day.Want).From,l,yy+15,18,Gold,385);
             T("Война   ·   "+game.Day.Front,l+385,yy+16,16,Muted,170,2);
             Values(game.War(),l+558,yy+15,span-558,true,16);
-            Button("close",game.PendingHorseshoe?"Кто-то стучит в дверь":"Ход "+(S.D+1),l,yy+57,span,51,1,"sun");
+            var news=LatestDispatch();
+            if(news!=null){
+                string note=night.Inquiry!=null&&night.Inquiry.Person>=0?"Новая улика":news.EchoArrived?"Поздняя весть":news.Expired?"Срок истёк":news.Verdict!=null?"Приговор":"Новое дело";
+                Button("inquests","Сыск · "+note,l,yy+57,273,51,0,"eye");
+            }
+            double offset=news==null?0:286;
+            Button("close",game.PendingHorseshoe?"Кто-то стучит в дверь":"Ход "+(S.D+1),l+offset,yy+57,span-offset,51,1,"sun");
         }
         void Horseshoe()
         {
@@ -113,7 +119,7 @@ namespace Oprich
         {
             bool rite=S.End=="rite",win=S.End=="win"||S.End==Game.LandEnding;
             Ending story=game.Book.Endings.FirstOrDefault(e=>e.Key==S.End);
-            double w=710,h=652,x=(W-w)/2,y=(H-h)/2,l=x+35,span=w-70;
+            double w=710,h=714,x=(W-w)/2,y=(H-h)/2,l=x+35,span=w-70;
             Cover(x,y,w,h,false);
             Pic("scene"+(rite?5:story.Art),x+5,y+5,w-10,243);
             Wash(x+5,y+153,w-10,96,Dark,Dark,0,255);
@@ -122,11 +128,13 @@ namespace Oprich
             string body=rite?"Иван скрепил доклад печатью. Чёрная книга полна. Ты закрываешь её и слышишь, как подо льдом разом стихли все голоса. Теперь твоя очередь говорить.":story.Text;
             Para(body,l,y+350,span,20,Paper,97);
             Totals(l,y+469,span,S.Values);
-            if(rite)Button("summon","Призвать Спящего",l,y+570,span,55,2,"rite");
+            var files=game.Dossiers().ToArray();
+            if(files.Length>0)Button("inquests","Архив сыска   ·   "+game.InquiryEpilogue(),l,y+557,span,49,0,"eye");
+            if(rite)Button("summon","Призвать Спящего",l,y+626,span,55,2,"rite");
             else{
-                Button("log","Летопись",l,y+570,177,55,0,"book");
-                Button("survey","Все земли",l+188,y+570,179,55,0,"pin");
-                Button("reset","Новая партия",l+378,y+570,span-378,55,1);
+                Button("log","Летопись",l,y+626,177,55,0,"book");
+                Button("survey","Все земли",l+188,y+626,179,55,0,"pin");
+                Button("reset","Новая партия",l+378,y+626,span-378,55,1);
             }
         }
         void Journal()
@@ -149,7 +157,7 @@ namespace Oprich
                 var c=game.See(i,d);
                 Line(l,yy,l+span,yy,Edge);
                 T(game.Town(i,d).Name+"   ·   "+(p==null?"Без приказа":game.Agent(p.Person).Name),l,yy+10,19,Gold,315);
-                T(p==null?c.Name:c.Recorded(p.Action).Name,l,yy+39,17,Paper,327);
+                T(p==null?c.Name:game.Chosen(p,d).Name,l,yy+39,17,Paper,327);
                 Values(p==null?c.Omit:game.Impact(p,d),l+335,yy+26,span-335,true,16);
                 yy+=73;
             }
@@ -161,7 +169,8 @@ namespace Oprich
                 T(game.Book.Towns[local.Town].Name+"  ·  "+pick.Text,l,yy+11,17,Gold,417);
                 Values(pick.Cost,l+429,yy+11,span-429,true,16);
             }
-            Cap(e.Title,l,yy+55);Para(e.Text,l,yy+88,span,19,Paper,86);
+            Cap(e.Title,l,yy+55);Para(e.Text,l,yy+85,span,19,Paper,e.Inquiry==null?86:64);
+            if(e.Inquiry!=null)T("Сыск · "+game.InquiryTitle(e.Inquiry),l,yy+153,16,Gold,span);
             Totals(l,yy+186,span,e.Values,e.Delta);
             if(count>1)Pager(l,y+h-67,span,count);else Button("close","Закрыть",l,y+h-71,span,46);
         }
@@ -190,7 +199,7 @@ namespace Oprich
             Cover(x,y,w,h);Cap("Тайный приказ   ·   "+CalendarDate.Full,l,y+29);T("Две книги",l,y+62,33);
             Para("Ты возглавляешь опричнину и ведёшь две книги. Одну раз в две недели читает Иван. В другую ты обещал к середине июля вписать "+game.Book.Goal+" имени для Спящего.",l,y+120,span,21,Light,75);
             Cap("В начале хода",l,y+212);
-            Para("Открой дело по латунному знаку. На ход у тебя две печати. Приказ с фамилией сам выберет нужного опричника. Подтверди отправку. Капля отмечает жертву Спящему. Одно прошение под флажком можно решить без печати.",l,y+244,span,18,Paper,104);
+            Para("Открой дело по латунному знаку. На ход у тебя две печати. Приказ с фамилией сам выберет нужного опричника. Подтверди отправку. Капля отмечает жертву Спящему. Раз в ход можно отдельно решить прошение и сделать один ход в сыске. Собери две улики, сопоставь их и вынеси приговор до срока.",l,y+244,span,18,Paper,104);
             Cap("К концу хода",l,y+356);
             Para("До печати посланников можно отозвать. «До» учитывает войну, поручения и оставленное дело. «После» учитывает и твой ответ. Стрелка вверх означает улучшение, вниз — ухудшение. Сама оценка может не измениться.",l,y+385,span,18,Paper,102);
             Para("«Плохо» ещё можно исправить. Если потеряешь доверие царя, поддержку церкви, войско или выдашь тайну культа, обряд тебя уже не спасёт.",l,y+494,span,18,Bad,80);
@@ -213,7 +222,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.10 / Казна",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.11 / Тайный сыск",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

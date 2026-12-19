@@ -455,6 +455,116 @@ new[]{1,1,1,2,0,2,0}
                 Must(c.Days[d].Tasks.Count(t=>t.Orders.Any(o=>!o.Agent.HasValue&&o.Silver>=0))>=2,"two non-paying dispatches always exist");
             Console.WriteLine("OK: shared purse, reservations, reserve, wage default, region receipts, save migration.");
         }
+        static InquiryOrder Investigate(int file,string key,int who=-1)
+        {
+            return new InquiryOrder{File=file,Step=key,Person=who};
+        }
+        // Only use legal sealed campaign turns, including for the last case in July.
+        static void TakeInquiryTurn(Game g,int index,string step=null)
+        {
+            int d=g.S.D;
+            SendServiceTurn(g,d);
+            if(step!=null){
+                int who=g.Book.Inquests[index].FindLead(step)==null?-1:g.Roster().First(g.Free);
+                Must(g.SetInquiry(Investigate(index,step,who)),"schedule "+step);
+                Must(!g.SetInquiry(Investigate(0,"close")),"one inquiry per turn");
+                Must(new Game(g.Book).Restore(g.S),"restore unsigned step "+step);
+            }
+            int report=ServiceRun[d][6];
+            var preview=g.Preview(report);
+            var bill=g.TreasuryTonight();
+            Must(g.Seal(report)&&g.S.Inquiry==null&&g.S.Values.SequenceEqual(preview.Values)&&
+                bill.Same(g.S.History.Last().Bill),"seal, preview and bill agree "+step);
+            Must(g.S.End==""||d==Campaign.Turns-1,"unplanned early loss "+step);
+            if(g.S.Morning)Must(!g.SetInquiry(Investigate(index,"close")),"read only at night");
+            g.S.Morning=false;
+        }
+        static void Gather(Game g,int i,string id)
+        {
+            if(g.FileAt(i).Has(id))return;
+            var l=g.Book.Inquests[i].FindLead(id);
+            if(l.Need!=null)Gather(g,i,l.Need);
+            TakeInquiryTurn(g,i,id);
+        }
+        static void Inquests(Campaign c)
+        {
+            var g=new Game(c);var loaded=new Game(c);
+            var trail=Investigate(0,"yards",2);
+            Must(g.Dossiers().Count()==1&&g.FileAt(0).Open&&!g.SetInquiry(Investigate(1,"blame"))&&
+                !g.SetInquiry(Investigate(0,"judge"))&&!g.SetInquiry(Investigate(-1,"close"))&&
+                !g.SetInquiry(Investigate(0,"yards"))&&!g.SetInquiry(Investigate(0,"close",0)),"no invented orders");
+            Must(g.SetInquiry(trail)&&g.ReservedExpenses==1&&!g.Free(2)&&!g.Send(0,0,2)&&
+                !g.SetInquiry(trail)&&!g.FileAt(0).Has("yards"),"reserve person, coin and action, not the result");
+            string save=Path.GetFullPath("obj/inquest.json");
+            Files.Save(g.S,save);
+            Must(Files.Load(loaded,save)&&loaded.OnInquiry(2)&&loaded.Spendable==6,"real pending save");
+            Must(loaded.SetInquiry(null)&&loaded.Spendable==7&&loaded.Free(2),"recall before sealing");
+            Must(loaded.SetInquiry(Investigate(0,"yards",1))&&loaded.ReservedExpenses==0,"specialist");
+            g.Restart();
+            TakeInquiryTurn(g,0,"ledger");
+            Must(!g.SetInquiry(Investigate(0,"ledger",1))&&!g.Connect(0,"ledger","yards"),"no duplicate or future evidence");
+            TakeInquiryTurn(g,0,"yards");
+            Must(g.FileAt(0).Record(1).Contains("Грязной")&&!g.OnInquiry(1)&&g.Away(1)==c.Days[1].Decree.Job,"specialist returns before the next royal commission");
+            Must(!g.Connect(0,"yards","yards")&&!g.Connect(0,"ledger","scribe")&&
+                !g.SetInquiry(Investigate(0,"judge"))&&g.Connect(0,"yards","ledger")&&!g.Connect(0,"ledger","yards"),"only real comparison");
+            Must(g.SetInquiry(Investigate(0,"sleeper"))&&g.PendingVictims==2&&g.S.Values[4]==0,"two pending names");
+            Files.Save(g.S,save);
+            Must(Files.Load(loaded,save)&&loaded.FileAt(0).Solved&&loaded.PendingVictims==2,"proof survives disk save");
+            loaded.S.Connections.Clear();
+            Must(!new Game(c).Restore(loaded.S),"ruling without proof");
+            g.SetInquiry(null);
+            TakeInquiryTurn(g,0,"sleeper");
+            Must(g.S.Values[4]==2&&!g.FileAt(0).EchoArrived&&!g.SetInquiry(Investigate(0,"close")),"verdict seals once");
+            Must(g.InquiryChange()[1]==-2,"the next turn carries news");
+            TakeInquiryTurn(g,0);
+            Must(g.FileAt(0).EchoArrived&&g.InquiryChange().All(x=>x==0),"delayed effects apply once");
+            g.S.History[0].Inquiry.Person=3;
+            Must(!loaded.Restore(g.S),"investigator already sent on a mission");
+            g.Restart();
+            TakeInquiryTurn(g,0,"scribe");TakeInquiryTurn(g,0);TakeInquiryTurn(g,0);
+            Must(!g.SetInquiry(Investigate(0,"yards",0))&&g.InquiryChange()[0]==-3,"last turn is for sentencing");
+            TakeInquiryTurn(g,0);
+            Must(g.FileAt(0).Expired&&!g.SetInquiry(Investigate(0,"close"))&&loaded.Restore(g.S),"deadline and archive");
+            g.Restart();
+            for(int d=0;d<8;d++)TakeInquiryTurn(g,0);
+            Must(g.Dossiers().Count(f=>f.Open)==3,"overlap");
+            Must(g.SetInquiry(Investigate(4,"pit",2))&&!g.CanPost(2)&&!g.CanLeave(2),"exclusive duty");
+            Must(g.SetInquiry(null)&&g.Post(new LandPosting{Person=2,Region=1})&&
+                !g.SetInquiry(Investigate(4,"pit",2)),"officer unavailable on land duty");
+            g.Post(null);
+            g.S.Version=3;g.S.InquiryStart=0;g.S.Connections=null;
+            Must(g.Send(0,1,2)&&loaded.Restore(g.S)&&loaded.S.InquiryStart==9&&loaded.S.Plans.Count==1&&
+                loaded.Dossiers().All(f=>f.Open)&&loaded.SilverNow==g.SilverNow,"0.10 migration, no retroactive loss");
+
+            int verdicts=0;
+            for(int i=0;i<c.Inquests.Length;i++){
+                var file=c.Inquests[i];
+                foreach(var r in file.Rulings){
+                    g.Restart();
+                    while(g.S.D+1<file.First)TakeInquiryTurn(g,i);
+                    if(r.Proof){
+                        foreach(string key in file.Pair)Gather(g,i,key);
+                        Must(g.Connect(i,file.Pair[0],file.Pair[1]),"linked "+file.Title);
+                    }
+                    if(r.Need!=null)Gather(g,i,r.Need);
+                    TakeInquiryTurn(g,i,r.Id);
+                    int when=g.S.History.Count;
+                    Must(g.FileAt(i).Verdict==r,"verdict "+r.Title);
+                    while(g.S.End=="")TakeInquiryTurn(g,i);
+                    Must(g.FileAt(i).EchoArrived==(when+r.Delay<=Campaign.Turns),"news timing "+r.Title);
+                    Must(loaded.Restore(g.S)&&loaded.FileAt(i).Verdict==r&&!loaded.FileAt(i).Open,"sealed archive replay");
+                    verdicts++;
+                }
+                foreach(var lead in file.Leads){
+                    g.Restart();
+                    while(g.S.D+1<file.First)TakeInquiryTurn(g,i);
+                    Gather(g,i,lead.Id);
+                    Must(g.FileAt(i).Has(lead.Id),"reachable clue "+lead.Id);
+                }
+            }
+            Console.WriteLine("OK: {0} files, {1} leads, {2} verdicts, reservations, comparisons, deadlines, echoes and migration.",
+                c.Inquests.Length,c.Inquests.Sum(f=>f.Leads.Length),verdicts);
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -466,7 +576,7 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
@@ -477,6 +587,7 @@ new[]{1,1,1,2,0,2,0}
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
             new Board(new Game(c),null).DemoTreasury(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoInquests(args.Contains("--screens"));
             return 0;
         }
     }
@@ -522,6 +633,54 @@ new[]{1,1,1,2,0,2,0}
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void DemoInquests(bool capture)
+        {
+            for(int i=0;i<game.Book.Inquests.Length;i++){
+                var main=InquiryPrint(i,false);var detail=InquiryPrint(i,true);
+                Checks.Must(main.PixelWidth>=500&&detail.PixelWidth>=500&&main.PixelHeight>=250&&detail.PixelHeight>=250,
+                    "both investigation prints decode");
+            }
+            Tap("inquests");Tap("iprint");Tap("close");
+            Checks.Must(screen=="inquests"&&!secondPrint&&fileNo==0,"open first petition");
+            Tap("itrail:1");Tap("iwho:2");Tap("iseek");
+            Checks.Must(game.OnInquiry(2)&&game.Spendable==6&&S.Plans.Count==0,"separate investigation action");
+            Tap("treasury");Tap("close");Tap("irecall");
+            Checks.Must(screen=="inquests"&&game.Spendable==7&&game.Free(2),"return from treasury and recall");
+            if(capture)Snapshot("Inquests",1366,768);
+            for(int day=0;day<2;day++){
+                if(day>0)Tap("inquests");
+                Tap("itrail:"+day);Tap("iwho:"+(2-day));Tap("iseek");Tap("close");
+                Checks.SendServiceTurn(game,day);
+                Show("summary");Tap("inquests");Tap("close");
+                Checks.Must(screen=="summary"&&game.Seal(Checks.ServiceRun[day][6]),"investigation under the two seals");
+                Show("night");Tap("inquests");
+                Checks.Must(fileNo==0&&inquiryTab==1&&S.Morning&&game.FileAt(0).Evidence.Count==day+1,
+                    "show new report even when another petition arrives");
+                Tap("close");Tap("close");
+                Checks.Must(screen==""&&!S.Morning,"return to map from night");
+            }
+            Tap("inquests");Tap("iclue:0");Tap("icompare");
+            Checks.Must(game.FileAt(0).Solved&&S.Inquiry==null&&secondPrint,"pair unlocks verdict");
+            if(capture)Snapshot("Evidence");
+            Tap("iside");Tap("iprint");Tap("iside");Tap("close");
+            Checks.Must(screen=="inquests"&&secondPrint,"inspect both engravings");
+            Tap("itabs:2");Tap("irule:3");Tap("iverdict");
+            Checks.Must(S.Inquiry.Person==-1&&S.Inquiry.Step=="judge","choose the governor's trial");
+            if(capture)Snapshot("Verdict");
+            Tap("close");
+            for(int day=2;day<Campaign.Turns;day++){
+                Checks.SendServiceTurn(game,day);
+                if(day==Campaign.Turns-1)
+                    Checks.Must(game.SetInquiry(new InquiryOrder{File=4,Person=-1,Step="close"}),"last audience");
+                Checks.Must(game.Seal(Checks.ServiceRun[day][6]),"archive fixture");
+                S.Morning=false;
+            }
+            Show("end");Tap("inquests");
+            Checks.Must(fileNo==4&&inquiryTab==2&&!game.FileAt(4).EchoArrived,"later postscript without an extra turn");
+            Tap("dossier:0");
+            Checks.Must(inquiryTab==2&&game.FileAt(0).EchoArrived,"read delayed notice in archive");
+            Tap("close");Checks.Must(screen=="end","return to ending");
         }
         public void DemoTreasury(bool capture)
         {

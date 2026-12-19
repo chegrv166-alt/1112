@@ -14,9 +14,9 @@ set "FLAGS=/nologo /codepage:65001 /optimize+ /r:System.Runtime.Serialization.dl
 "%CSC%" %FLAGS% /out:obj\Prepare.exe Checks\Prepare.cs || exit /b 1
 obj\Prepare.exe || exit /b 1
 set "WPF=/r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll /r:System.Xaml.dll"
-set "DATA=/resource:Content\Campaign.json,Campaign.json /resource:Content\Emblems.json,Emblems.json /resource:Content\Parishes.json,Parishes.json /resource:Content\Survey.json,Survey.json @obj\resources.rsp"
+set "DATA=/resource:Content\Inquests.json,Inquests.json /resource:Content\Campaign.json,Campaign.json /resource:Content\Emblems.json,Emblems.json /resource:Content\Parishes.json,Parishes.json /resource:Content\Survey.json,Survey.json @obj\resources.rsp"
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /define:VERIFY /target:exe /out:obj\Check.exe Src\*.cs Checks\Checks.cs || exit /b 1
 obj\Check.exe %* || exit /b 1
 "%CSC%" %FLAGS% /lib:"%FX%\WPF" %WPF% %DATA% /target:winexe /win32icon:obj\seal.ico /win32manifest:Src\app.manifest /out:bin\Oprich.exe Src\*.cs || exit /b 1
->bin\0.10-treasury-woodcuts.ok echo 0.10-treasury-woodcuts
+>bin\0.11-inquests.ok echo 0.11-inquests
 echo Built bin\Oprich.exe

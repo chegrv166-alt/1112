@@ -15,16 +15,18 @@ namespace Oprich
             var bill=game.TreasuryTonight();
             if(bill==null){Button("close","Назад",l,y+h-76,150,46);return;}
             MoneyRow(l,y+112,330,"Серебро в сундуке",bill.Opening,Gold);
-            MoneyRow(l,y+158,330,"Обещано по приказам",-bill.Spent,Paper,true);
+            MoneyRow(l,y+158,330,"Приказы и сыск",-bill.Spent,Paper,true);
             MoneyRow(l,y+204,330,"Можно потратить ещё",game.Spendable,Good);
             MoneyRow(l,y+250,330,"К выдаче на жалованье",bill.Wages,bill.Wages<Game.WagesDue?Red:Gold);
             Line(l,y+305,l+330,y+305,Edge);
-            Cap("Сначала выплачивается жалованье",l,y+324,330);
+            Cap("Сначала выплачивается жалованье",l,y+331,330);
             Para("Затем в сундук кладут поступления. Выручкой за этот ход нельзя расплатиться по уже выданному приказу.",l,y+355,330,17,Paper,81);
             var incoming=S.Plans.Select(gamePlan=>new { Name=game.Town(gamePlan.Case).Name, Amount=game.Chosen(gamePlan).Silver })
                 .Where(e=>e.Amount>0).Select(e=>e.Name+" +"+e.Amount).ToList();
             var local=game.LocalPick();
             if(local!=null&&local.Silver>0)incoming.Add(game.Book.Towns[game.Local(S.Writ.Zone).Town].Name+" +"+local.Silver);
+            if(game.InquirySilver>0)incoming.Add("Сыск +"+game.InquirySilver);
+            if(game.InquirySilver<0)T("В расходах на сыск: "+SilverLabel(game.InquirySilver),l,y+308,15,Gold,330);
             if(incoming.Count>0){
                 Cap("Назначенные поступления",l,y+421,330);
                 T(String.Join("  ·  ",incoming),l,y+450,16,Gold,330);

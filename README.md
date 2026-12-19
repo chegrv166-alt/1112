@@ -1,7 +1,11 @@
-# Опричь · 0.10
+# Опричь · 0.11 · Тайный сыск
 
-**[↓ Скачать Oprich.exe](https://github.com/chegrv166-alt/1112/raw/refs/heads/downloads/v0.10/Oprich.exe)** · Windows 10 и 11 · 29,9 МБ
+**[↓ Скачать Oprich.exe](https://github.com/chegrv166-alt/1112/raw/refs/heads/downloads/v0.11/Oprich.exe)** · Windows 10 и 11 · 33,7 МБ
 
 Откройте скачанный файл. Игра работает без установки и подключения к сети. Для запуска нужен Microsoft .NET Framework 4.8 или 4.8.1.
 
-[Об игре и управлении](Oprich/README.md) · [Галерея гравюр](Oprich/Assets/woodcuts/README.md)
+В Твери вдова просит выдать жалованье мужа. Судя по полковой книге, он дважды получал деньги уже после своих похорон.
+
+Откройте **«Сыск»** в верхней части карты. В пяти расследованиях можно посылать опричников за уликами, сверять показания и судить тех, чьи имена попадут в дело. У каждого дела свой срок.
+
+[Как играть](Oprich/README.md) · [Новые гравюры](Oprich/Assets/inquests/README.md) · [Гравюры основной кампании](Oprich/Assets/woodcuts/README.md)

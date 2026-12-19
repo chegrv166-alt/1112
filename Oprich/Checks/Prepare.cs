@@ -32,6 +32,16 @@ static class Prepare
                     args.WriteLine("/resource:"+file+",woodcut-"+name);
                 }
                 Console.WriteLine("OK: {0} distinct event woodcuts.",cuts.Length);
+                using(var sha=SHA256.Create())
+                for(int file=1;file<=5;file++)for(int side=1;side<=2;side++){
+                    string name=file+"-"+side+".png";
+                    string path="Assets/inquests/"+name;
+                    using(var input=File.OpenRead(path))
+                        if(!hashes.Add(BitConverter.ToString(sha.ComputeHash(input))))
+                            throw new InvalidDataException("Repeated investigation print: "+name);
+                    args.WriteLine("/resource:"+path+",inquest-"+name);
+                }
+                Console.WriteLine("OK: 10 distinct investigation prints.");
             }
             Console.WriteLine("OK: {0} complete illustrations, SHA-256 verified.",list.Length);
             return 0;

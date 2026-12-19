@@ -43,6 +43,8 @@ namespace Oprich
                 else if(screen=="log") Journal();
                 else if(screen=="company") Company();
                 else if(screen=="training") TrainingPanel();
+                else if(screen=="inquests") InquestDesk();
+                else if(screen=="evidencePrint") EvidencePrint();
                 else if(screen=="treasury") TreasuryPanel();
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();
@@ -83,7 +85,7 @@ namespace Oprich
             T(CalendarDate.Year,16,10,26,Hot("rules")?Light:Gold,203,1,true);
             T(CalendarDate.Era,16,44,16,Paper,203,1);
             Add("rules",16,7,203,68,"Как играть    ·    F1");
-            double x=231,unit=(W-406)/5.5;
+            double x=231,unit=(W-500)/5.5;
             for(int i=0;i<5;i++)
             {
                 double w=unit*(i==0||i==3?1.2:i==4?1.1:1);
@@ -97,6 +99,16 @@ namespace Oprich
                 x+=w;
             }
             Line(x,17,x,65,Edge);
+            var files=game.Dossiers().ToArray();
+            int open=files.Count(f=>f.Open);
+            bool due=files.Any(f=>f.Open&&f.File.Last==S.D+1&&(S.Inquiry==null||S.Inquiry.File!=f.Index||S.Inquiry.Person!=-1));
+            Box(W-258,16,84,50,Hot("inquests")?0x594126:due?0x692c1e:0x362a1e);
+            Frame(W-258,16,84,50,due?Red:Edge);
+            Icon("eye",W-252,22,21,Gold);
+            T("Сыск",W-227,22,16,Light,46,1,true);
+            T(due?"Срок!":S.Inquiry!=null?"К печати":"Дел "+open,W-256,44,13,due?Red:Gold,80,1,true,true);
+            if(files.Length>0)Add("inquests",W-258,16,84,50,"Сыскной приказ · Одно действие за ход. "+(due?"Сегодня истекает срок.":"Собирай улики и выноси приговоры."));
+            else Hint(W-258,16,84,50,"Сыск откроется после завершения хода из прежней версии.");
             Box(W-166,20,50,42,Hot("treasury")?0x51402c:0x231b13,180,3);
             Frame(W-166,20,50,42,Edge);
             T((game.TreasuryOpen?game.SilverNow.ToString():"—"),W-164,24,16,Gold,46,1,true);
@@ -171,7 +183,7 @@ namespace Oprich
                 Card(id,x,cy,step-12,188,false);
                 if(dragWho==id&&drag)g.Pop();
                 var a=game.Agent(id);var p=game.Job(id);
-                string note=game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):game.OnLeave(id)?"Отпущен со двора":p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
+                string note=game.OnInquiry(id)?game.InquiryTitle(S.Inquiry)+" · Нажми, чтобы открыть сыск.":game.OnLandDuty(id)?"Поручитель: "+game.RegionName(S.Posting.Region):game.OnLeave(id)?"Отпущен со двора":p==null?a.Address+"\n"+Benefit(a)+"\n"+(game.Away(id)==null?a.Bio:game.Away(id)+". Пропустит этот ход."):a.FullName+"\n"+game.Town(p.Case).Name+" · "+game.Chosen(p).Name;
                 Add("person:"+id,x,cy,step-12,188,(caseId>=0?Benefit(a):note)+"\nПравая кнопка · Послужной список");
             }
             double bx=W-235,by=y+55;

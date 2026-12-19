@@ -32,7 +32,7 @@ namespace Oprich
         int LocalSilver() { var pick=LocalPick();return pick==null?0:pick.Silver; }
         public int ReservedExpenses
         {
-            get { return !TreasuryOpen?0:S.Plans.Sum(p=>Outlay(Chosen(p).Silver))+Outlay(LocalSilver()); }
+            get { return !TreasuryOpen?0:S.Plans.Sum(p=>Outlay(Chosen(p).Silver))+Outlay(LocalSilver())+Outlay(InquirySilver); }
         }
         public int Spendable
         {
@@ -55,7 +55,7 @@ namespace Oprich
         {
             if(!TreasuryOpen)return null;
             int balance=SilverNow, spent=ReservedExpenses, wages=WagePayment;
-            int collection=S.Plans.Sum(p=>Math.Max(0,Chosen(p).Silver))+Math.Max(0,LocalSilver());
+            int collection=S.Plans.Sum(p=>Math.Max(0,Chosen(p).Silver))+Math.Max(0,LocalSilver())+Math.Max(0,InquirySilver);
             int grant=FinalTurn?0:PalaceGrant, lands=FinalTurn?0:Math.Min(MaxLandSilver,LandTonight().Count(x=>x>=LandHold));
             // Wages go out before the next allocation and the proceeds from today's orders come in.
             return new TreasuryBill{Opening=balance,Spent=spent,Wages=wages,Collection=collection,Grant=grant,Lands=lands,

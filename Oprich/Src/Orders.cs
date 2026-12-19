@@ -103,7 +103,7 @@ namespace Oprich
                     continue;
                 }
                 if(busy){
-                    string why=game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    string why=game.OnInquiry(who)?"ведёт сыск":game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
                     Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
                     continue;
@@ -143,7 +143,7 @@ namespace Oprich
         void Summary()
         {
             int count=S.Plans.Count;
-            double w=648,h=count==2?649:589,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
+            double w=648,h=count==2?706:646,x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
             double yy=y+113;
@@ -184,6 +184,15 @@ namespace Oprich
                     T(game.Book.Towns[game.Local(z).Town].Name,a,yy+14,17,Hot(cmd)?Light:Gold,192,1);
                     Add(cmd,a,yy,192,50,"Можно выбрать одно местное распоряжение.");
                 }
+            }
+            if(game.Dossiers().Any()){
+                yy+=51;
+                Line(l,yy,r,yy,Edge);
+                var due=game.Dossiers().FirstOrDefault(f=>f.Open&&f.File.Last==f.Turn);
+                string msg=S.Inquiry!=null?game.InquiryTitle(S.Inquiry):due!=null?"Сегодня срок · "+due.File.Title:"Выбрать действие";
+                T("Сыск   ·   "+msg,l,yy+13,17,Hot("inquests")?Light:due!=null&&S.Inquiry==null?Red:Gold,413);
+                Values(game.InquiryChange(),l+420,yy+13,r-l-420,true,16);
+                Add("inquests",l,yy,r-l,49,"Открыть сыскной приказ");
             }
             if(count==2){
                 Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);

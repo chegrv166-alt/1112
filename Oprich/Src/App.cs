@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.11.0.0")]
 
 namespace Oprich
 {
@@ -50,11 +50,12 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-treasury.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-inquests.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(!File.Exists(path)){
-                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-service.json");
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-treasury.json");
+                        if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-service.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns.json");
                         if(File.Exists(previous)&&!Files.Load(game,previous)){
                             recovered=Files.Load(game,previous+".bak");broken=!recovered;
@@ -63,7 +64,7 @@ namespace Oprich
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-treasury.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-inquests.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
@@ -199,6 +200,8 @@ namespace Oprich
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="evidencePrint"){Show("inquests");return;}
+            if(screen=="inquests"){Show(inquiryFrom);return;}
             if(screen=="prologue"){
                 if(S.Intro>0){S.Intro=0;Save();Show("");}
                 else Show("menu");
@@ -245,6 +248,7 @@ namespace Oprich
             traces=false;Show("");
             var p=game.Job(id);
             if(p!=null){ OpenCase(p.Case); return; }
+            if(game.OnInquiry(id)){OpenDesk();return;}
             if(!game.Free(id)){Tell(game.OnLeave(id)?"Опричник отпущен со двора.":game.OnLandDuty(id)?"Опричник назначен поручителем.":"Опричник в отъезде.");return;}
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
@@ -291,8 +295,14 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "inquests":OpenDesk();break;
+                case "iside":if(screen=="evidencePrint")secondPrint=!secondPrint;
+                    else InquiryCommand(parts[0],n);break;
+                case "dossier":case "itabs":case "iprint":case "itrail":case "iwho":case "irule":
+                case "iclue":case "icompare":case "irecall":case "iseek":case "iverdict":
+                    InquiryCommand(parts[0],n);break;
                 case "treasury":
-                    if(game.TreasuryOpen&&(screen==""||screen=="summary"||screen=="court"||screen=="local")){
+                    if(game.TreasuryOpen&&(screen==""||screen=="summary"||screen=="court"||screen=="local"||screen=="inquests")){
                         treasuryFrom=screen;Show("treasury");
                     }
                     break;
