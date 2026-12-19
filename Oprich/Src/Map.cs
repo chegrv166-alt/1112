@@ -43,6 +43,7 @@ namespace Oprich
                 else if(screen=="log") Journal();
                 else if(screen=="company") Company();
                 else if(screen=="training") TrainingPanel();
+                else if(screen=="treasury") TreasuryPanel();
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();
                 else if(screen=="local") HearingPanel();
@@ -81,7 +82,7 @@ namespace Oprich
             T(CalendarDate.Year,16,10,26,Hot("rules")?Light:Gold,203,1,true);
             T(CalendarDate.Era,16,44,16,Paper,203,1);
             Add("rules",16,7,203,68,"Как играть    ·    F1");
-            double x=231,unit=(W-356)/5.5;
+            double x=231,unit=(W-406)/5.5;
             for(int i=0;i<5;i++)
             {
                 double w=unit*(i==0||i==3?1.2:i==4?1.1:1);
@@ -95,6 +96,12 @@ namespace Oprich
                 x+=w;
             }
             Line(x,17,x,65,Edge);
+            Box(W-166,20,50,42,Hot("treasury")?0x51402c:0x231b13,180,3);
+            Frame(W-166,20,50,42,Edge);
+            T((game.TreasuryOpen?game.SilverNow.ToString():"—"),W-164,24,16,Gold,46,1,true);
+            T("Казна",W-164,43,11,Paper,46,1,false,true);
+            if(game.TreasuryOpen)Add("treasury",W-166,20,50,42,"Казна опричнины. Доступно для приказов: "+game.Spendable);
+            else Hint(W-166,20,50,42,"Казна откроется после завершения хода из прежней версии.");
             IconButton("log","book",W-109,20,"Летопись");IconButton("menu","menu",W-59,20,"Меню    ·    Esc");
         }
         void IconButton(string id,string glyph,double x,double y,string helpText)
