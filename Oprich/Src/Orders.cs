@@ -101,7 +101,7 @@ namespace Oprich
                 T(o.Name,dx+40,mid-19,orders.Length>5?16:18,busy||poor?Muted:Light,cw-(costly?128:65));
                 string owner=o.Agent.HasValue?game.Agent(who).Name:"";
                 string helpText=Actions[o.Kind]+"   ·   "+o.Name+(o==special?" · Приказ за 8 дел.":"");
-                if(costly)T(SilverLabel(o.Silver),dx+cw-100,mid-20,13,poor?Red:o.Silver>0?Good:Gold,94,2,true,true);
+                if(costly)T(SilverLabel(o.Silver),dx+cw-106,mid-20,13,poor?Red:o.Silver>0?Good:Gold,83,2,true,true);
                 if(poor&&!busy){
                     T("Не хватает серебра",dx+40,mid+2,15,Red,cw-50);
                     Hint(dx-5,yy,cw+6,rh,SilverLabel(o.Silver)+". Открой казну, чтобы проверить резерв.");
