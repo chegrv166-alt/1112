@@ -50,14 +50,23 @@ namespace Oprich
             Cap("После печати   ·   "+night.Title,l,y+146,span);
             T("После доклада",l,y+177,33);
             Para(night.Text,l,y+228,span,20,Light,81);
-            if(night.Delta[4]>0){
-                Box(l,y+310,span,70,0x52251c,143);Box(l,y+310,3,70,0xcc583a);
-                Icon("blood",l+15,y+330,25,Red);
-                int n=night.Delta[4];
-                string name=game.NameAt(night.Values[4]-n+1);
-                T(name+"   ·   Новых имён в книге "+n+"   ›",l+54,y+316,18,Hot("vow")?Light:Gold,span-68);
-                Para(game.Book.Whispers[S.D-1],l+54,y+343,span-68,16,Paper,34);
-                Add("vow",l,y+310,span,70,"Открыть последнюю запись в Книге мёртвых");
+            var records=game.DeadPages(false);
+            var arrival=records.FirstOrDefault(a=>a.Fresh);
+            var prayer=records.FirstOrDefault(a=>a.Contains(night.Memorial));
+            int added=night.Delta[4];
+            if(arrival!=null||prayer!=null||added>0){
+                string heading=arrival!=null?game.Book.Towns[arrival.Town].Name+"  ·  "+arrival.Title:
+                    prayer!=null?"Помянули  ·  "+prayer.At(night.Memorial).Name:
+                    "В книгу внесли  ·  "+game.NameAt(night.Values[4]-added+1);
+                string story=arrival!=null?arrival.Roll.Echo:prayer!=null?prayer.Roll.Peace:game.Book.Whispers[S.D-1];
+                Box(l,y+310,span,79,0x52251c,143);Box(l,y+310,3,79,0xcc583a);
+                T(heading,l+15,y+314,17,Gold,span-164,0,true);
+                if(added>0){
+                    T("В книге   +"+added+"   ›",l+span-152,y+313,17,Hot("vow")?Light:Gold,137,2);
+                    Add("vow",l+span-153,y+310,153,25,"Прочесть новые имена");
+                }
+                Para(story,l+15,y+337,span-29,16,Paper,49);
+                Add(arrival!=null?"arrival":prayer!=null?"echoes":"vow",l,y+336,span,53,"Открыть запись в Книге мёртвых");
             }
             Totals(l,y+395,span,S.Values);
             var promoted=night.Plans.Select(p=>p.Person)
@@ -99,17 +108,18 @@ namespace Oprich
             T("Война   ·   "+game.Day.Front,l+385,yy+16,16,Muted,170,2);
             Values(game.War(),l+558,yy+15,span-558,true,16);
             var news=LatestDispatch();
+            bool follow=arrival!=null||prayer!=null;
+            double offset=0;
             if(news!=null){
                 string note=news.Dates.Contains(S.History.Count)?"Новая улика":news.EchoArrived?"Поздняя весть":news.Expired?"Срок истёк":news.Verdict!=null?"Приговор":"Новое дело";
-                Button("inquests","Сыск · "+note,l,yy+57,273,51,0,"eye");
+                offset=follow?226:286;
+                Button("inquests","Сыск · "+note,l,yy+57,offset-12,51,0,"eye");
             }
-            double offset=news==null?0:286;
-            var arrival=game.DeadPages(false).FirstOrDefault(a=>a.Fresh);
-            if(arrival!=null||night.Memorial!=0){
-                string note=night.Memorial!=0?"Помин · "+game.NameAt(night.Memorial):"Весть · "+arrival.Title;
-                double space=news==null?322:190;
-                if(news!=null&&game.PendingHorseshoe)space=162;
-                Button("echoes",note,l+offset,yy+57,space-10,51,0,"book");
+            if(follow){
+                int quantity=records.Count(a=>a.Fresh);
+                string note=prayer!=null?"Помин по имени":quantity==1?"Весть в книге":"Вестей в книге · "+quantity;
+                double space=news==null?322:242;
+                Button("echoes",note,l+offset,yy+57,space-12,51,0,"book");
                 offset+=space;
             }
             Button("close",game.PendingHorseshoe?"Впустить Марфу с Арбата":"Ход "+(S.D+1),l+offset,yy+57,span-offset,51,1,"sun");

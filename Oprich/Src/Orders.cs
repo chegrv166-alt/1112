@@ -159,7 +159,7 @@ namespace Oprich
                 if(Hot(id))Box(l,yy,r-l-55,82,0x554025,130);
                 Portrait(p.Person,l+4,yy+12,55);
                 T(game.Town(p.Case).Name+" · "+game.Agent(p.Person).Name,l+72,yy+12,21,Gold,295);
-                T(game.Chosen(p).Name,l+72,yy+44,17,Paper,270);
+                T(game.Chosen(p).Name,l+72,yy+44,17,Paper,257);
                 Values(game.Impact(p),l+345,yy+45,r-l-402,true,15);
                 Add(id,l,yy,r-l-54,81);
                 IconButton("undo:"+p.Case,"back",r-45,yy+18,"Отозвать поручение");

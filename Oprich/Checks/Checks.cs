@@ -834,9 +834,10 @@ new[]{1,1,1,2,0,2,0}
             Checks.Must(game.Send(0,2,3)&&game.Send(1,0,2),"book case");
             Tap("summary");Tap("vow");Tap("life:2");Snapshot(capture?"BookDraft":null);Tap("close");
             Checks.Must(screen=="summary"&&game.Seal(1),"book back to report");
-            Show("night");Tap("vow");Tap("close");Checks.Must(screen=="night","return to night");
+            Show("night");Snapshot(capture?"BookSigned":null);Tap("vow");Tap("close");Checks.Must(screen=="night","return to night");
             Checks.SavvaTurn(game);Show("night");
-            Snapshot(capture?"BookNews":null);Tap("echoes");Tap("close");Tap("close");
+            Snapshot(capture?"BookNews":null);Tap("arrival");Checks.Must(number==1,"echo opens its leaf");
+            Tap("close");Tap("echoes");Tap("close");Tap("close");
             Tap("vow");Snapshot(capture?"Book":null,1366,768);
             Tap("rememberName:1");Tap("rememberName:0");Tap("rememberName:1");Tap("close");
             Checks.Must(game.Send(0,2,3)&&game.Send(1,0,2)&&game.Accept(new Writ{Zone=0,Choice=1}),"pending new pages");

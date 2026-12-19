@@ -13,19 +13,22 @@ namespace Oprich
         bool contents;
         List<Leaf> leaves;
 
-        void OpenBook(bool echo)
+        void OpenBook(string command)
         {
             bookFrom=screen;backPage=page;
             leaves=game.DeadPages();
             contents=false;
             int focus=S.Memorial;
-            if(screen=="night")focus=echo?S.History.Last().Memorial:0;
+            if(screen=="night"){
+                var signed=S.History.Last();
+                focus=command=="echoes"?signed.Memorial:command=="vow"?signed.Values[4]-signed.Delta[4]+1:0;
+            }
             if(screen=="end"&&S.Values[4]>=game.Book.Goal)focus=game.Book.Goal;
             if(screen=="log"&&leaves.Count>0){
                 var old=leaves.FirstOrDefault(l=>l.Day==S.History.Count-page-1);
-                focus=old==null?0:old.First;
+                focus=old==null?S.History[S.History.Count-page-1].Memorial:old.First;
             }
-            if(focus==0&&echo){
+            if(focus==0&&(command!="vow"||screen==""&&!leaves.Any(l=>l.Draft))){
                 var news=leaves.FirstOrDefault(l=>l.Fresh);
                 if(news!=null)focus=news.First;
             }
@@ -81,7 +84,7 @@ namespace Oprich
             int pending=game.PendingVictims;
             T("Жертвы   "+Standing(4,S.Values[4]),l+14,y+122,22,Rubric,198,0,true);
             string forecast=pending>0?"После печати   "+Standing(4,S.Values[4]+pending):
-                game.VictimsLeft==0?"Обет исполнен":"Осталось "+game.VictimsLeft+" "+Word(game.VictimsLeft,"имя","имени","имён");
+                game.VictimsLeft==0?"Имена собраны":"До обряда   "+game.VictimsLeft+" "+Word(game.VictimsLeft,"имя","имени","имён");
             T(forecast,l+216,y+123,20,Sepia,col-220,2);
             PrinterRule(l,y+168,col,Rubric);
             if(leaves.Count==0){
@@ -119,7 +122,7 @@ namespace Oprich
                 if(Hot(id)||i==leafIndex)Box(x,b,w,46,Rubric,32);
                 T((i+1).ToString("D2"),x+6,b+10,18,Rubric,35);
                 T(a.Title,x+47,b+8,19,Soot,w-186);
-                string note=a.Draft?"Черновик":a.Memorial>0?"Помянули":a.Fresh?"Новая весть":"Ход "+(a.Day+1);
+                string note=a.Draft?"Черновик":a.Memorial>0?"Помянули":a.Fresh&&S.End==""?"Новая весть":"Ход "+(a.Day+1);
                 T(note,x+w-135,b+11,15,a.Draft||a.Fresh?Rubric:Sepia,125,2,false,true);
                 Line(x,b+46,x+w,b+46,Sepia,1,80);
                 Add(id,x,b,w,46,game.Book.Towns[a.Town].Name+" · "+a.Order);
@@ -154,8 +157,8 @@ namespace Oprich
                 "inquest-"+(a.Slot-4)+"-1.png";
             // One decoded event print, independent of the current map's five slots.
             if(lastBookPrint!=key){images["bookPrint"]=ReadPrint(key);lastBookPrint=key;}
-            Pic("bookPrint",x+44,y+74,w-88,201);
-            Frame(x+44,y+74,w-88,201,Sepia,1.3);
+            Pic("bookPrint",x+40,y+83,w-96,194);
+            Frame(x+40,y+83,w-96,194,Sepia,1.3);
             T(life.Name,x,y+295,27,Rubric,w,1,true);
             Para(life.Story,x+3,y+341,w-6,19,Soot,92);
             PrinterRule(x,y+441,w,Sepia);
@@ -176,7 +179,7 @@ namespace Oprich
                 Para(a.Roll.Peace,x,y+633,w,17,Sepia,66);return;
             }
             if(S.End!=""){
-                T(number==game.Book.Goal?"На этом имени Спящий открыл глаза.":"Книга сдана. Печатей больше нет.",x,y+624,18,Rubric,w,1);
+                T(number==game.Book.Goal&&(S.End=="win"||S.End=="rite")?"На этом имени подо льдом стало тихо.":"Книга сдана. Печатей больше нет.",x,y+624,18,Rubric,w,1);
                 return;
             }
             if(S.Morning){Para("Утром можно будет передать одно имя с этого листа священнику на помин.",x,y+609,w,18,Sepia,75);return;}

@@ -403,7 +403,7 @@ namespace Oprich
                         Save();
                     }
                     break;
-                case "vow":case "echoes":OpenBook(parts[0]=="echoes");break;
+                case "vow":case "echoes":case "arrival":OpenBook(parts[0]);break;
                 case "leaf":case "life":case "bturn":case "bindex":case "threshold":case "rememberName":
                     if(screen=="vow")BookCommand(parts[0],n);
                     break;
