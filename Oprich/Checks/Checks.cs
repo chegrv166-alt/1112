@@ -350,7 +350,7 @@ new[]{1,1,1,2,0,2,0}
             var game=new Game(c);
             var replay=new Game(c);
             var old=new Game(c);
-            old.S.Version=1;old.S.TrainingStart=Campaign.Turns+1;
+            old.S.Version=1;old.S.TrainingStart=Campaign.Turns+1;old.S.TreasuryStart=Campaign.Turns+1;
             const int who=3;
             for(int d=0;d<Campaign.Turns;d++){
                 var a=ServiceRun[d];
@@ -407,6 +407,54 @@ new[]{1,1,1,2,0,2,0}
             }
             Console.WriteLine("OK: 4/8/12 jobs, exclusive orders, leave, historical bonuses, old/new saves.");
         }
+        static void Treasury(Campaign c)
+        {
+            var g=new Game(c);
+            var replay=new Game(c);
+            Must(g.SilverNow==Game.OpeningSilver&&g.Spendable==Game.OpeningSilver-Game.WagesDue,"opening reserve");
+            Must(g.Send(2,0,3)&&g.ReservedExpenses==4&&g.SilverNow==10,"order reserves, not debits");
+            g.S.Plans.Clear();Must(g.ReservedExpenses==0&&g.Spendable==7,"recall releases reservations");
+            Must(g.Send(2,0,3)&&g.Send(0,0,2),"costed and free orders");
+            Must(g.TreasuryTonight().Closing==7&&g.Seal(0)&&g.SilverNow==7,"ledger settles exactly once");
+            Must(replay.Restore(g.S),"economy replays after seal");
+            g.S.History[0].Bill.Closing++;
+            Must(!replay.Restore(g.S),"reject impossible balance");
+            g.S.History[0].Bill.Closing--;
+            using(var data=new MemoryStream()){
+                new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(State)).WriteObject(data,g.S);
+                data.Position=0;
+                Must(replay.Restore(Files.Read<State>(data))&&replay.SilverNow==7,"real JSON round trip");
+            }
+
+            var old=new Game(c);
+            old.S.Version=2;old.S.TreasuryStart=Campaign.Turns+1;
+            Must(old.Send(2,0,3)&&replay.Restore(old.S)&&!replay.TreasuryOpen,"legacy pending orders are not repriced");
+            Must(replay.Restore(replay.S),"pending migration survives reopening the game");
+            Must(replay.Send(0,0,2)&&replay.Seal(0)&&replay.TreasuryOpen&&replay.SilverNow==10,"economy starts on a clean turn");
+
+            g.Restart();
+            g.S.D=9;g.S.TreasuryStart=10;
+            for(int d=0;d<9;d++)g.S.History.Add(new Entry{Plans=new Plan[0]});
+            Must(g.Accept(new Writ{Zone=1,Choice=0})&&g.Spendable==4,"local and main orders share money");
+            Must(!g.Send(2,0,3),"do not spend over available funds");
+            Must(g.Accept(new Writ{Zone=1,Choice=1})&&g.Spendable==7,"replacing a writ releases the old reservation");
+            Must(g.Send(2,0,3)&&!g.Send(0,0,2)&&g.Spendable==2,"projected collections cannot be spent this turn");
+            Must(g.SetReserve(true)&&g.Send(0,0,2)&&!g.SetReserve(false),"reserve cannot close over committed spending");
+            var bill=g.TreasuryTonight();
+            Must(bill.Spent==9&&bill.Wages==1&&bill.Collection==3&&bill.Closing==7,"payroll precedes income");
+            Must(Game.Difference(g.Shift(),Game.Sum(g.Impact(g.S.Plans[0]),g.Impact(g.S.Plans[1]),g.See(1).Omit,g.War(),g.LocalChange())).SequenceEqual(new[]{0,0,-2,0,0}),
+                "missed wages show in the same forecast as other costs");
+            Must(g.Seal(0)&&g.SilverNow==7&&g.CollectingOfficer()>=0&&g.Roster().Count(g.Free)>=2,"arrears occupy one officer without a softlock");
+
+            g.Restart();
+            g.S.D=Game.LandUnlock-1;g.S.TreasuryStart=Game.LandUnlock;
+            for(int d=0;d<g.S.D;d++)g.S.History.Add(new Entry{Plans=new Plan[0]});
+            Must(g.Post(new LandPosting{Region=g.LandPressure(g.S.D),Person=0})&&g.TreasuryTonight().Lands==1,"district support pays after sealing");
+            Must(g.SilverNow==10&&g.Post(null)&&g.TreasuryTonight().Lands==0,"forecast handles an unsigned and recalled posting");
+            for(int d=0;d<c.Days.Length;d++)
+                Must(c.Days[d].Tasks.Count(t=>t.Orders.Any(o=>!o.Agent.HasValue&&o.Silver>=0))>=2,"two non-paying dispatches always exist");
+            Console.WriteLine("OK: shared purse, reservations, reserve, wage default, region receipts, save migration.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -418,7 +466,7 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
@@ -428,6 +476,7 @@ new[]{1,1,1,2,0,2,0}
                 SendServiceTurn(veterans,d);Must(veterans.Seal(ServiceRun[d][6]),"veteran UI fixture");veterans.S.Morning=false;
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
+            new Board(new Game(c),null).DemoTreasury(args.Contains("--screens"));
             return 0;
         }
     }
@@ -473,6 +522,16 @@ new[]{1,1,1,2,0,2,0}
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void DemoTreasury(bool capture)
+        {
+            Tap("treasury");Checks.Must(screen=="treasury"&&game.Spendable==7,"open treasury from map");
+            Tap("reserve");Checks.Must(S.BreakReserve&&game.Spendable==10,"reserve switch");
+            if(capture)Snapshot("Treasury",1366,768);
+            Tap("reserve");Tap("close");
+            Checks.Must(screen==""&&!S.BreakReserve,"treasury back to map");
+            Tap("local:0");Tap("treasury");Tap("close");
+            Checks.Must(screen=="local","treasury preserves a local case");
         }
         public void DemoTraining(bool capture)
         {

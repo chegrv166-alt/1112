@@ -106,19 +106,23 @@ namespace Oprich
             for(int i=0;i<2;i++){
                 string id="writ:"+i;var a=h.Choices[i];
                 bool chosen=mine&&S.Writ.Choice==i;
+                bool poor=!game.CanPayLocal(a);
                 double yy=y+276+i*68;
-                Box(l,yy,span,60,chosen?0x594126:Hot(id)?0x453324:0x32281f,255,2);
+                Box(l,yy,span,60,poor?0x211c16:chosen?0x594126:Hot(id)?0x453324:0x32281f,255,2);
                 Frame(l,yy,span,60,chosen?Gold:Edge);
                 if(chosen)Icon("done",l+12,yy+17,25,Gold);
                 else if(a!=game.Book.Gazette.Duties[z][S.D].Choices[i])Icon("book",l+12,yy+17,25,Gold);
                 else Diamond(l+23,yy+30,5,a.Kind==2?Red:Gold);
-                T(a.Text,l+46,yy+18,19,Light,span-303);
+                T(a.Text,l+46,yy+(game.TreasuryOpen&&a.Silver!=0?9:18),19,poor?Muted:Light,span-303);
+                if(game.TreasuryOpen&&a.Silver!=0)T(SilverLabel(a.Silver)+(poor?" · не хватает":""),l+46,yy+34,14,poor?Red:a.Silver>0?Good:Gold,span-303);
                 Values(a.Cost,l+span-241,yy+20,227,true,17);
-                Add(id,l,yy,span,60,(a!=game.Book.Gazette.Duties[z][S.D].Choices[i]?"Открыто прежним решением. ":"")+"На карте после печати · "+a.Mark);
+                if(poor)Hint(l,yy,span,60,"Не хватает серебра: проверь казну.");
+                else Add(id,l,yy,span,60,(a!=game.Book.Gazette.Duties[z][S.D].Choices[i]?"Открыто прежним решением. ":"")+"На карте после печати · "+a.Mark);
             }
-            Button("local:"+(1-z),game.Book.Towns[game.Local(1-z).Town].Name,l,y+431,202,52);
-            if(mine)Button("unwrite","Отозвать",l+212,y+431,200,52);
-            Button("close","К карте",l+span-225,y+431,225,52,1);
+            Button("local:"+(1-z),game.Book.Towns[game.Local(1-z).Town].Name,l,y+431,168,52);
+            if(mine)Button("unwrite","Отозвать",l+174,y+431,147,52);
+            if(game.TreasuryOpen)Button("treasury","Казна · "+game.Spendable,l+329,y+431,141,52);
+            Button("close","К карте",l+span-172,y+431,172,52,1);
         }
 
         void TownPanel()

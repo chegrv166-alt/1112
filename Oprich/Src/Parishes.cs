@@ -17,7 +17,7 @@ namespace Oprich
     public class Measure
     {
         public string Text, Mark;
-        public int Kind;
+        public int Kind, Silver;
         public int[] Cost;
     }
     public class Gazette
@@ -34,7 +34,7 @@ namespace Oprich
                     if(h.Basis<1||h.Basis>=book.Origins.Length||book.Towns[h.Town].Land!=1-z || book.Days[d].Tasks.Any(t=>t.Town==h.Town)||
                        h.Choices.Length!=2 || (h.Echo==null)!=(h.Replies==null) ||
                        (h.Echo!=null&&(h.Echo.Length!=2||h.Replies.Length!=2))||
-                       h.Choices.Concat(h.Replies??new Measure[0]).Any(c=>c.Cost.Length!=5 || c.Kind<0 || c.Kind>3))
+                       h.Choices.Concat(h.Replies??new Measure[0]).Any(c=>c.Cost.Length!=5 || c.Kind<0 || c.Kind>3 || Math.Abs((long)c.Silver)>8))
                         throw new InvalidDataException(h.Title);
                 }
             }
@@ -66,7 +66,7 @@ namespace Oprich
         public bool Accept(Writ w)
         {
             if(w==null){S.Writ=null;return true;}
-            if(S.Intro!=0||S.End!=""||S.Morning||w.Zone<0||w.Zone>1||w.Choice<0||w.Choice>1)return false;
+            if(S.Intro!=0||S.End!=""||S.Morning||w.Zone<0||w.Zone>1||w.Choice<0||w.Choice>1||!CanPayLocal(Local(w.Zone).Choices[w.Choice]))return false;
             S.Writ=new Writ{Zone=w.Zone,Choice=w.Choice}; return true;
         }
         public Measure LocalPick(){return S.Writ==null?null:Local(S.Writ.Zone).Choices[S.Writ.Choice];}

@@ -85,16 +85,23 @@ namespace Oprich
                 var o=orders[j];
                 int who=o.Agent??selected;
                 bool busy=o.Agent.HasValue&&!game.Free(who),pick=o.Id==action,rite=o.Kind==2;
+                bool costly=game.TreasuryOpen&&o.Silver!=0,poor=!game.CanPayOrder(o);
                 string cmd="order:"+o.Id;
                 double yy=y+48+step*j,rh=step-5,mid=yy+rh/2;
                 int col=busy?Muted:rite?Red:Gold;
-                Box(dx-5,yy,cw+6,rh,busy?0x201c18:pick?(rite?0x562820:0x493622):Hot(cmd)?0x403326:0x2d251e);
+                Box(dx-5,yy,cw+6,rh,(busy||poor)?0x201c18:pick?(rite?0x562820:0x493622):Hot(cmd)?0x403326:0x2d251e);
                 if(pick)Box(dx-5,yy,4,rh,col);
                 Line(dx-4,yy+rh-1,dx+cw,yy+rh-1,rite?0x754533:Edge,1,173);
                 Icon(Kinds[o.Kind],dx+6,mid-12,24,col);
-                T(o.Name,dx+40,mid-19,orders.Length>5?16:18,busy?Muted:Light,cw-65);
+                T(o.Name,dx+40,mid-19,orders.Length>5?16:18,busy||poor?Muted:Light,cw-(costly?128:65));
                 string owner=o.Agent.HasValue?game.Agent(who).Name:"";
                 string helpText=Actions[o.Kind]+"   ·   "+o.Name+(o==special?" · Приказ за 8 дел.":"");
+                if(costly)T(SilverLabel(o.Silver),dx+cw-100,mid-20,13,poor?Red:o.Silver>0?Good:Gold,94,2,true,true);
+                if(poor&&!busy){
+                    T("Не хватает серебра",dx+40,mid+2,15,Red,cw-50);
+                    Hint(dx-5,yy,cw+6,rh,SilverLabel(o.Silver)+". Открой казну, чтобы проверить резерв.");
+                    continue;
+                }
                 if(busy){
                     string why=game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
@@ -108,6 +115,7 @@ namespace Oprich
                 var change=game.OrderImpact(i,o,who);
                 Values(change,o.Agent.HasValue?dx+185:dx+40,mid+2,o.Agent.HasValue?cw-194:cw-49,o.Agent.HasValue,15);
                 Diamond(dx+cw-12,mid-10,6,col);Diamond(dx+cw-12,mid-10,pick?2:5,Dark);
+                if(costly)helpText+=" "+SilverLabel(o.Silver)+(o.Silver>0?" поступит после печати.":" будет зарезервировано.");
                 int cover=game.LandCover(i,o);
                 if(cover!=0)helpText+=cover<0?" В этом округе у тебя есть прикрытие.":" В этом округе управа настороже.";
                 Add(cmd,dx-5,yy,cw+6,rh,helpText);
@@ -129,7 +137,8 @@ namespace Oprich
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
             T("Отправить "+a.To,bx+8,by+6,20,fg,242,1);
             T(town.Far&&!game.FinalTurn?"Пропустит следующий ход":"Вернётся на новом ходу",bx+9,by+32,15,risk?Paper:0x533719,240,1,false,true);
-            Add("send",bx,by,258,60);
+            if(game.CanPayOrder(chosen))Add("send",bx,by,258,60);
+            else { Box(bx,by,258,60,Dark,220);T("Не хватает серебра",bx,by+19,17,Red,258,1);Add("treasury",bx,by,258,60); }
         }
         void Summary()
         {
@@ -179,7 +188,10 @@ namespace Oprich
             if(count==2){
                 Line(l,yy+54,r,yy+54,Edge);Cap("Итог до доклада",l,yy+79);
                 Values(game.Shift(),l+181,yy+76,r-l-181,true,19);
-                Button("court","К царю с докладом",l,y+h-85,r-l,55,1,"moon");
+                if(game.TreasuryOpen){
+                    Button("treasury","Казна · "+game.TreasuryTonight().Closing,l,y+h-85,164,55,0,"book");
+                    Button("court","К царю с докладом",l+176,y+h-85,r-l-176,55,1,"moon");
+                }else Button("court","К царю с докладом",l,y+h-85,r-l,55,1,"moon");
             }
             else {
                 Para("Нажми на дело, чтобы открыть его на карте. Одно из трёх дел останется без приказа.",l,yy+60,r-l,17,Muted,64);

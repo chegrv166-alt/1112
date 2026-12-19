@@ -96,7 +96,7 @@ namespace Oprich
                 // Encode the authored order, so its original callbacks still follow this result.
                 Id=PersonalStart+who*AuthoredOrderLimit+basis.Id,Agent=who,Kind=basis.Kind,Name=path.Name,
                 Mark=basis.Mark,Title=path.Name,Voice=path.Voice,Report=basis.Report,Reply=path.Reply,
-                Cost=Sum(basis.Cost,path.Trade)
+                Silver=basis.Silver,Cost=Sum(basis.Cost,path.Trade)
             };
         }
         public Order FindOrder(int index,int action,int day=-1,bool replay=false)

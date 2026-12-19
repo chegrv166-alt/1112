@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.10.0.0")]
 
 namespace Oprich
 {
@@ -50,11 +50,12 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-service.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-treasury.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(!File.Exists(path)){
-                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns.json");
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-service.json");
+                        if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns.json");
                         if(File.Exists(previous)&&!Files.Load(game,previous)){
                             recovered=Files.Load(game,previous+".bak");broken=!recovered;
                         }
@@ -62,7 +63,7 @@ namespace Oprich
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-service.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-treasury.json"); }
                     }
                     var board=new Board(game,path);
                     var work=SystemParameters.WorkArea;
@@ -194,6 +195,7 @@ namespace Oprich
             keyFocus=help=over="";tipOn=false;
             InvalidateVisual();
         }
+        string treasuryFrom="";
         void Dismiss()
         {
             if(screen=="end")return;
@@ -205,6 +207,7 @@ namespace Oprich
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
             if(screen=="horseshoe"){Show("night");return;}
+            if(screen=="treasury"){Show(treasuryFrom);return;}
             if(screen=="training"){Show("company");page=game.Roster().IndexOf(inspected)/RollSize;return;}
             if(screen=="night")
             {
@@ -288,6 +291,14 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "treasury":
+                    if(game.TreasuryOpen&&(screen==""||screen=="summary"||screen=="court"||screen=="local")){
+                        treasuryFrom=screen;Show("treasury");
+                    }
+                    break;
+                case "reserve":
+                    if(screen=="treasury"&&game.SetReserve(!S.BreakReserve))Save();
+                    break;
                 case "horseshoe":
                     if(screen=="horseshoe" && game.ChooseHorseshoe(n)){
                         Save();Show("night");Dismiss();
@@ -330,7 +341,7 @@ namespace Oprich
                 case "order":
                     if(caseId<0 || game.At(caseId)!=null || S.Plans.Count==2)break;
                     var order=game.FindOrder(caseId,n);
-                    if(order==null)break;
+                    if(order==null||!game.CanPayOrder(order))break;
                     if(order.Agent.HasValue){
                         if(!game.Free(order.Agent.Value))break;
                         selected=order.Agent.Value;
@@ -338,6 +349,10 @@ namespace Oprich
                     }
                     action=n;break;
                 case "send":
+                    if(caseId>=0){
+                        var proposal=game.FindOrder(caseId,action);
+                        if(proposal!=null&&!game.CanPayOrder(proposal)){Tell("Не хватает серебра. Проверь казну.");break;}
+                    }
                     if(game.Send(caseId,action,selected)){
                         string t=game.Agent(selected).Name+"   ·   "+game.Town(caseId).Name+"   ·   Поручение принято";
                         Save();ClearCase();

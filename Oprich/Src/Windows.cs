@@ -62,6 +62,9 @@ namespace Oprich
                 .Select(id=>game.Agent(id).Name+" · "+Game.GradeName(game.Assignments(id))).ToArray();
             if(S.D+1==Game.LandUnlock){
                 T("Открылась «Борьба за земли»",l,y+458,17,Gold,span);
+            }else if(night.Bill!=null&&night.Bill.Wages<Game.WagesDue){
+                int who=game.CollectingOfficer();
+                T(who<0?"Жалованье выдано не полностью":game.Agent(who).Name+" займётся жалованьем",l,y+458,17,Red,span);
             }else if(promoted.Length>0){
                 T(String.Join("   /   ",promoted),l,y+458,17,Gold,span);
             }else if(night.Leave!=null){
@@ -210,7 +213,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.9 / Чины",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.10 / Казна",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }
