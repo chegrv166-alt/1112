@@ -136,6 +136,7 @@ namespace Oprich
             T("Опричники",right,y+55,33,Light);
             Button("training","Чины и прокачка",r-184,y+54,184,42,1,"seal");
             double ry=y+112,row=Math.Min(103,445.0/men.Length);
+            var heads=game.YardHeads();
             foreach(int id in men){
                 var man=game.Agent(id);var job=game.Job(id);string away=game.OnLandDuty(id)?"Поручитель":game.OnLeave(id)?"В отпуске":game.Away(id),cmd="inspect:"+id;
                 bool pick=inspected==id;
@@ -147,6 +148,8 @@ namespace Oprich
                 double tx=right+side+29;
                 T(man.FullName,tx,b-27,20.5,pick?Gold:Light,r-tx-119);
                 string status=away!=null?away+"  ·  Весь ход":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
+                int office=Array.IndexOf(heads,id);
+                if(office>=0&&game.Free(id))status+="  ·  "+Game.Services[office].Name;
                 T(status,tx,b+5,16,game.Free(id)?Good:Muted,r-tx-111,0,false,true);
                 Values(game.OfficerBonus(id),r-124,b-9,110,true,16);
                 Add(cmd,right,ry,span,row);

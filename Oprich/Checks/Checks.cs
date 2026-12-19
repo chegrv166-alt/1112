@@ -638,6 +638,16 @@ new[]{1,1,1,2,0,2,0}
                 g.S.History[0].Yard.Person=3;
                 Must(!new Game(c).Restore(g.S),"reject forged staffing");
             }
+            // The January walkthrough in the guide needs all four officers on turn two.
+            g=new Game(c);
+            Must(g.SetYard(Yard(Site.Search,1))&&g.Send(0,0,3)&&!g.Send(2,0,0)&&
+                g.Send(2,1,0)&&g.Seal(0),"guide: no spending reserved construction money");
+            g.S.Morning=false;
+            var search=Yard(Site.Search,1,YardAction.Serve);
+            search.Lead=g.YardTrails(1).First();
+            var tail=g.YardTrails(2).Skip(1).First();
+            Must(g.SetInquiry(tail)&&g.SetYard(search)&&g.Roster().Count(g.Free)==2&&
+                g.Send(0,0,0)&&g.Send(1,0,3)&&g.Seal(0)&&g.FileAt(0).Evidence.Count==2,"January double inquiry");
             g=new Game(c);
             for(int d=0;d<Campaign.Turns;d++){
                 SendServiceTurn(g,d);
@@ -774,7 +784,10 @@ new[]{1,1,1,2,0,2,0}
             Show("night");Snapshot(capture?"YardNight":null);
             S.Morning=false;Show("");
             Tap("yard");Tap("ytrail:1");Snapshot(capture?"YardSearch":null);
-            Tap("yconfirm");Tap("inquests");Tap("itabs:2");Snapshot(null);Tap("close");
+            Tap("yconfirm");
+            Checks.Must(!game.Roster().Any(game.CanInvestigate),"reserve two seals despite one officer away");
+            Tap("inquests");Tap("itabs:2");Snapshot(null);Tap("close");
+            Tap("company");Snapshot(null);Tap("close");
             Checks.Must(S.Yard.Lead!=null&&screen=="","yard and desk agree");
             Tap("yard");Tap("ycancel");Tap("ychief:2");Tap("yconfirm");
             Checks.Must(S.Yard.Action==YardAction.Replace&&S.Yard.Person==2,"replace chief");
