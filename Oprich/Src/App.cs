@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.11.0.0")]
+[assembly: AssemblyVersion("0.11.1.0")]
 
 namespace Oprich
 {
@@ -32,7 +32,7 @@ namespace Oprich
         {
             var a=Game.TurnStart(turn);
             var b=a.AddDays(Campaign.DaysPerTurn-1);
-            return a.Day+(a.Month==b.Month?"":" "+Months[a.Month])+"–"+b.Day+" "+Months[b.Month];
+            return a.Day+(a.Month==b.Month?"":" "+Months[a.Month-1])+"–"+b.Day+" "+Months[b.Month-1];
         }
     }
 

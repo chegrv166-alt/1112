@@ -10,8 +10,11 @@ namespace Oprich
     sealed partial class Board
     {
         const double Header=84,Tray=199;
-        static readonly string[] Domains={"Сыск","Церковь","Войско","Посад"};
-        static readonly string[] Crests={"wheat","cross","war","scale"};
+        static readonly string[] Crests={"wheat","cross","war","scale","crown"};
+        static string MissionCrest(int art)
+        {
+            return art>=0&&art<Crests.Length?Crests[art]:"pin";
+        }
         static readonly string[] Kinds={"scale","hand","rite"};
         static readonly string[] Actions={"Милость","Кара","Обряд"};
         protected override void OnRender(DrawingContext dc)

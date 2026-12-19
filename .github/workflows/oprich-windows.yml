@@ -1,7 +1,7 @@
 name: Oprich Windows
 on:
   push:
-    branches: [codex/oprich-win-startup]
+    paths: ['Oprich/**', '.github/workflows/oprich-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,34 @@ jobs:
         working-directory: Oprich
         shell: cmd
         run: build.cmd --screens
+      - name: Launch the packaged game with a new profile and with a turn 11 save
+        working-directory: Oprich
+        shell: pwsh
+        run: |
+          $folder = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "Oprich"
+          if (Test-Path $folder) { throw "Expected a clean Windows runner" }
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          foreach ($mode in @("new","resume")) {
+            if ($mode -eq "resume") {
+              Copy-Item obj/turn11.json "$folder/save-14-turns-inquests.json" -Force
+            }
+            $game = Start-Process -FilePath bin/Oprich.exe -PassThru
+            try {
+              if (!$game.WaitForInputIdle(30000)) { throw "Startup timed out" }
+              Start-Sleep -Seconds 4
+              $game.Refresh()
+              if ($game.HasExited -or !$game.Responding -or $game.MainWindowTitle -notlike "Опричь*7077*") {
+                throw "No game window on $mode - $($game.MainWindowTitle)"
+              }
+              Write-Host "OK $mode - $($game.MainWindowTitle)"
+              if (!$game.CloseMainWindow() -or !$game.WaitForExit(10000) -or $game.ExitCode -ne 0) {
+                throw "Unclean shutdown on $mode"
+              }
+            } finally {
+              if (!$game.HasExited) { $game.Kill() }
+            }
+          }
+          Get-FileHash bin/Oprich.exe -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         if: always()
         with:

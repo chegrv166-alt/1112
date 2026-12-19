@@ -256,7 +256,7 @@ namespace Oprich
         {
             if(ci>=0){
                 var c=game.See(ci);var p=game.At(ci);
-                string sign=p!=null?"done":c.Town==0?"crown":Crests[c.Art];
+                string sign=p!=null?"done":c.Town==0?"crown":MissionCrest(c.Art);
                 double r=hot?18:15;
                 if(chosen){Seal(x,y-30,20,sign,false);return;}
                 Haze(x,y-24,r*1.7,r*1.7,0x211003,203);

@@ -583,6 +583,13 @@ new[]{1,1,1,2,0,2,0}
             new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
             var veterans=new Game(c);
             for(int d=0;d<12;d++){
+                if(d==10){
+                    var path=Path.GetFullPath("obj/turn11.json");
+                    Files.Save(veterans.S,path);
+                    var resumed=new Game(c,true);
+                    Must(Files.Load(resumed,path)&&resumed.S.D==10&&resumed.S.Intro==0,"load turn 11");
+                    new Board(resumed,null).CheckRestoredMap(args.Contains("--screens"));
+                }
                 SendServiceTurn(veterans,d);Must(veterans.Seal(ServiceRun[d][6]),"veteran UI fixture");veterans.S.Morning=false;
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
@@ -633,6 +640,13 @@ new[]{1,1,1,2,0,2,0}
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
+        }
+        public void CheckRestoredMap(bool capture)
+        {
+            Checks.Must(screen==""&&game.See(0).Art==4&&game.See(0).Town!=0,"royal mission outside Moscow");
+            Snapshot(capture?"Turn11":null,1366,768);
+            Tap("case:0");
+            Checks.Must(caseId==0,"open royal mission after restart");
         }
         public void DemoInquests(bool capture)
         {
@@ -731,6 +745,11 @@ new[]{1,1,1,2,0,2,0}
         }
         public void Demo(bool capture)
         {
+            Checks.Must(MissionCrest(4)=="crown"&&MissionCrest(-1)=="pin"&&MissionCrest(Crests.Length)=="pin",
+                "royal mission and unknown map symbols");
+            Checks.Must(game.Book.Days.SelectMany(d=>d.Tasks).All(t=>t.Art>=0&&t.Art<Crests.Length&&symbols.ContainsKey(MissionCrest(t.Art))),
+                "all missions have an authored map symbol");
+            Checks.Must(CalendarDate.Range(0)=="1–14 янв."&&CalendarDate.Range(13)=="2–15 июля","fortnight dates");
             var cast=game.Book.Agents;
             Checks.Must(cast.Select(a=>a.FullName).Distinct().Count()==cast.Length&&
                 cast.Where(a=>!String.IsNullOrEmpty(a.Portrait)).GroupBy(a=>a.Portrait+":"+a.Frame).All(g=>g.Count()==1)&&
