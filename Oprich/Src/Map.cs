@@ -41,7 +41,8 @@ namespace Oprich
                 if(screen=="court") Court();
                 else if(screen=="summary") Summary();
                 else if(screen=="night") Night();
-                else if(screen=="horseshoe") Horseshoe();
+                else if(screen=="stable"||screen=="memory") Stable();
+                else if(screen=="horseshoe"||screen=="memoryNight") Horseshoe();
                 else if(screen=="end") End();
                 else if(screen=="log") Journal();
                 else if(screen=="company") Company();

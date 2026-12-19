@@ -88,20 +88,22 @@ namespace Oprich
     }
     public class HorseshoeEpisode
     {
-        public string Patrol, Offering, Court;
+        public string Yard, Whistle, Savva, Marfa, SavvaAside, MarfaAside, Token, Gate, Patrol, Offering, Court;
         public HorseshoeOption[] Options;
         public bool Valid()
         {
-            return !String.IsNullOrWhiteSpace(Patrol) && !String.IsNullOrWhiteSpace(Offering) &&
-                !String.IsNullOrWhiteSpace(Court) && Options != null && Options.Length == 3 &&
-                Options.All(o => o != null && !String.IsNullOrWhiteSpace(o.Title) &&
-                    !String.IsNullOrWhiteSpace(o.Promise) && !String.IsNullOrWhiteSpace(o.Patrol) &&
-                    !String.IsNullOrWhiteSpace(o.Offering));
+            return !new[]{Yard,Whistle,Savva,Marfa,SavvaAside,MarfaAside,Token,Gate,Patrol,Offering,Court}.Any(String.IsNullOrWhiteSpace)
+                && Options!=null && Options.Length==3 && Options.All(o=>o!=null &&
+                    !new[]{o.Title,o.Promise,o.Patrol,o.Offering,o.PatrolReply,o.OfferingReply,
+                        o.Heading(true),o.Hint(true)}.Any(String.IsNullOrWhiteSpace));
         }
     }
     public class HorseshoeOption
     {
-        public string Title, Promise, Patrol, Offering;
+        public string Title, Promise, OfferingTitle, OfferingPromise, PatrolReply, OfferingReply, Patrol, Offering;
+        public string Heading(bool offering) { return offering ? OfferingTitle??Title : Title; }
+        public string Hint(bool offering) { return offering ? OfferingPromise??Promise : Promise; }
+        public string Reply(bool offering) { return offering ? OfferingReply : PatrolReply; }
     }
     public class Campaign
     {
@@ -186,6 +188,7 @@ namespace Oprich
         public List<int> Connections=new List<int>();
         public bool BreakReserve;
         public int Intro; // One-based page. Zero in existing saves and after the prologue.
+        public bool MetGrooms; // Only suppresses the introduction on repeat visits to the stable.
         public int Horseshoe; // Zero in existing saves and before the visitor is answered.
         public int[] Values;
         public List<Plan> Plans = new List<Plan>();
@@ -468,6 +471,7 @@ namespace Oprich
             if (!probe.Accept(saved.Writ) || (saved.Posting!=null && !probe.Post(saved.Posting)) || (saved.Leave!=null&&!probe.SetLeave(saved.Leave))) return false;
             if(probe.S.Connections.Any(i=>!probe.FileAt(i).CanLink))return false;
             if(saved.Inquiry!=null&&!probe.SetInquiry(saved.Inquiry))return false;
+            probe.S.MetGrooms = saved.MetGrooms || probe.S.D==0 && probe.At(0)!=null;
             probe.S.Intro = saved.Intro;
             probe.S.Morning = saved.Morning;
             probe.S.Muted = saved.Muted;

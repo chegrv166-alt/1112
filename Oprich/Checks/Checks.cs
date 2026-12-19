@@ -228,8 +228,13 @@ new[]{1,1,1,2,0,2,0}
         }
         static void Horseshoe(Campaign c)
         {
-            Must(!FirstNight(c,0,0).PendingHorseshoe,"ordinary order has no visitor");
+            var ordinary=FirstNight(c,0,0);
+            Must(!ordinary.PendingHorseshoe&&!FirstNight(c,1,0).PendingHorseshoe,"no visit after enlistment or execution");
+            var skipped=new Game(c);
+            Must(skipped.Send(1,0,2)&&skipped.Send(2,0,3)&&skipped.Seal(0)&&!skipped.PendingHorseshoe,"no visit without Moscow order");
+            Must(skipped.See(0,2).Text.Contains("Савва")&&skipped.See(0,2).Text.Contains("Марф"),"late introduction after skipped yard");
             var texts=new HashSet<string>();
+            var replies=new HashSet<string>();
             foreach(int action in new[]{3,2})foreach(int choice in new[]{1,2,3})
             {
                 var game=FirstNight(c,action,choice%2);
@@ -251,6 +256,9 @@ new[]{1,1,1,2,0,2,0}
                 var original=game.Book.Days[2].Tasks[0];
                 var caseNow=game.See(0);
                 Must(caseNow.Orders.SequenceEqual(original.Orders)&&texts.Add(caseNow.Text),"each path has distinct testimony, same orders");
+                Must(caseNow.Text.Contains("Марф")&&caseNow.Text.Contains("псар")&&caseNow.Text.Contains("сосед"),
+                    "the kennel dispute and four witnesses survive the night branch");
+                Must(replies.Add(c.Horseshoe.Options[choice-1].Reply(action==2)),"one answer for each route and choice");
                 Must(resumed.Restore(game.S)&&resumed.See(0).Text==caseNow.Text,"testimony survives replay");
             }
             var invalid=FirstNight(c,0,0);
@@ -580,7 +588,8 @@ new[]{1,1,1,2,0,2,0}
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
-            new Board(FirstNight(c,2,0),null).DemoHorseshoe(args.Contains("--screens"));
+            foreach(int action in new[]{2,3})
+                new Board(FirstNight(c,action,1),null).DemoHorseshoe(args.Contains("--screens"));
             var veterans=new Game(c);
             for(int d=0;d<12;d++){
                 if(d==10){
@@ -734,14 +743,31 @@ new[]{1,1,1,2,0,2,0}
         }
         public void DemoHorseshoe(bool capture)
         {
+            bool offering=game.HorseshoeRoute==2;
+            int choice=offering?3:2;
             Tap("close");
             Checks.Must(screen=="horseshoe"&&game.PendingHorseshoe,"night reaches visitor");
-            if(capture)Snapshot("Horseshoe",1366,768);
+            if(capture)Snapshot(offering?"Horseshoe":"Patrol",1366,768);
             Tap("close");
             Checks.Must(screen=="night"&&game.PendingHorseshoe,"back does not resolve visitor");
-            Tap("close");Tap("horseshoe:2");
-            Checks.Must(screen==""&&!S.Morning&&S.Horseshoe==2&&S.Plans.Count==0,
-                "visitor choice returns to the morning map");
+            Tap("close");Tap("horseshoe:"+choice);Snapshot(capture&&offering?"MarfaReply":null);
+            Checks.Must(screen=="horseshoe"&&S.Morning&&S.Horseshoe==choice&&!zones.Any(z=>z.Id.StartsWith("horseshoe:")),
+                "read the answer once without double spending");
+            var saved=new Game(game.Book);
+            Checks.Must(saved.Restore(S),"restore at Marfa's answer");
+            var resumed=new Board(saved,null);
+            Checks.Must(resumed.screen=="horseshoe","reopen the chosen reply");
+            resumed.Tap("close");Tap("close");
+            Checks.Must(screen==""&&!S.Morning&&S.Horseshoe==choice&&S.Plans.Count==0&&!saved.S.Morning,"visitor returns to map");
+            Checks.Must(game.Send(0,0,0)&&game.Send(1,0,3)&&game.Seal(1),"reach the house");
+            S.Morning=false;
+            Tap("log");Tap("page:1");Tap("remember");Tap("ask:1");Tap("rememberNight");
+            Snapshot(null);
+            Checks.Must(screen=="memoryNight"&&!zones.Any(z=>z.Id.StartsWith("horseshoe:")),"cannot rewrite history");
+            Tap("close");Checks.Must(screen=="log"&&page==1&&S.Horseshoe==choice&&S.D==2,"return to the same page");
+            Tap("close");Tap("case:0");
+            Checks.Must(screen==""&&game.See(0).Name=="Дом Марфы","no second introduction");
+            if(capture&&offering)Snapshot("MarfaHouse",1366,768);
         }
         public void Demo(bool capture)
         {
@@ -812,7 +838,20 @@ new[]{1,1,1,2,0,2,0}
             Tap("writ:0");Tap("local:1");Tap("writ:1");
             Checks.Must(S.Writ.Zone==1&&S.Writ.Choice==1&&S.Plans.Count==0,"replace local choice");
             Tap("local:1");Tap("unwrite");Checks.Must(S.Writ==null,"cancel local choice");
-            Tap("local:0");Tap("writ:0");Tap("case:0");Tap("order:0");Tap("person:3");Tap("send");
+            Tap("local:0");Tap("writ:0");Tap("case:0");
+            Checks.Must(screen=="stable"&&caseId==0&&!S.MetGrooms,"meet before giving orders");
+            if(capture)Snapshot("Arbat",1366,768);
+            int messenger=selected;
+            Tap("ask:0");Tap("ask:1");
+            Checks.Must(page==3&&S.Plans.Count==0&&S.Writ!=null,"ask both without taking a seal");
+            if(capture)Snapshot("ArbatTalk");
+            Tap("close");
+            var restoreMeeting=new Game(game.Book);
+            Checks.Must(screen==""&&S.MetGrooms&&selected==messenger&&restoreMeeting.Restore(S)&&restoreMeeting.S.MetGrooms,
+                "remember meeting on load and keep selected messenger");
+            Tap("order:2");Tap("stable");Tap("close");
+            Checks.Must(action==2&&selected==messenger,"review does not reset order");
+            Tap("order:0");Tap("person:3");Tap("send");
             Tap("menu");Tap("prologue");Tap("next");Tap("close");
             Checks.Must(screen=="menu"&&S.Intro==0&&S.Plans.Count==1&&S.Writ!=null,"replay leaves orders alone");
             Tap("close");
@@ -824,7 +863,7 @@ new[]{1,1,1,2,0,2,0}
             Tap("town:1");if(capture)Snapshot("Record");
             Tap("close");Tap("traces");Tap("log");if(capture)Snapshot("LocalLog");Tap("close");
             game.Restart();Home();ClearCase();Show("");
-            Tap("case:0");Tap("order:3");
+            Tap("case:0");Checks.Must(screen=="stable","new campaign restores meeting");Tap("close");Tap("order:3");
             Checks.Must(selected==3&&action==3&&S.Plans.Count==0,"personal order needs confirmation");
             if(capture)Snapshot("Personal");
             Tap("person:0");Checks.Must(action==0,"switch agent clears personal choice");

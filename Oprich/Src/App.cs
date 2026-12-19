@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.11.1.0")]
+[assembly: AssemblyVersion("0.11.2.0")]
 
 namespace Oprich
 {
@@ -158,6 +158,7 @@ namespace Oprich
             RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.HighQuality);
             LoadArt();
             screen=S.Intro>0?"prologue":S.End!=""?"end":S.Morning?"night":"";
+            if(S.Morning&&S.D==1&&S.Horseshoe!=0)screen="horseshoe";
             if(S.Intro>0)page=S.Intro-1;
             timer.Interval=TimeSpan.FromMilliseconds(20);
             timer.Tick+=delegate{Tick();};
@@ -209,7 +210,17 @@ namespace Oprich
             }
             if(screen=="survey"&&S.End!=""){Show("end");return;}
             if(screen=="town"&&S.End!=""){Show("survey");return;}
-            if(screen=="horseshoe"){Show("night");return;}
+            if(screen=="memory"||screen=="memoryNight"){
+                Show("log");page=chroniclePage;return;
+            }
+            if(screen=="stable"){
+                if(!S.MetGrooms){S.MetGrooms=true;Save();}
+                Show("");return;
+            }
+            if(screen=="horseshoe"){
+                Show("night");
+                if(game.PendingHorseshoe)return;
+            }
             if(screen=="treasury"){Show(treasuryFrom);return;}
             if(screen=="training"){Show("company");page=game.Roster().IndexOf(inspected)/RollSize;return;}
             if(screen=="night")
@@ -242,6 +253,7 @@ namespace Oprich
             }
             if(caseId<0){returnX=mapX;returnY=mapY;}
             caseId=i;FocusOrder(i);Show("");Reveal(selected);
+            if(S.D==0&&i==0&&p==null&&!S.MetGrooms)Show("stable");
         }
         void Choose(int id)
         {
@@ -309,10 +321,16 @@ namespace Oprich
                 case "reserve":
                     if(screen=="treasury"&&game.SetReserve(!S.BreakReserve))Save();
                     break;
+                case "remember":
+                    if(screen=="log"&&S.History.Count>0){chroniclePage=page;Show("memory");}
+                    break;
+                case "rememberNight":
+                    if(screen=="memory"&&S.Horseshoe!=0)Show("memoryNight");
+                    break;
+                case "stable":if(screen==""&&S.D==0&&caseId==0)Show("stable");break;
+                case "ask":if(screen=="stable"||screen=="memory")page^=1<<n;break;
                 case "horseshoe":
-                    if(screen=="horseshoe" && game.ChooseHorseshoe(n)){
-                        Save();Show("night");Dismiss();
-                    }
+                    if(screen=="horseshoe"&&game.ChooseHorseshoe(n)){Save();Show("horseshoe");}
                     break;
                 case "prologue":Show("prologue");break;
                 case "next":TurnPrologue(1);break;
@@ -510,7 +528,10 @@ namespace Oprich
                 return;
             }
             if(k==Key.Enter||k==Key.Space){
-                if(!e.IsRepeat)Do(screen=="prologue"&&keyFocus==""?"next":keyFocus);
+                if(!e.IsRepeat){
+                    if(keyFocus==""&&(screen=="stable"||screen=="horseshoe"&&S.Horseshoe!=0))Dismiss();
+                    else Do(screen=="prologue"&&keyFocus==""?"next":keyFocus);
+                }
                 return;
             }
             if(k==Key.Left||k==Key.Right)

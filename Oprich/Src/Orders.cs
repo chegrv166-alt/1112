@@ -46,6 +46,11 @@ namespace Oprich
             Panel(x,y,w,h);
             Woodcut(i,x+6,y+6,260);
             HistoryNote(c.Basis,x+w-187,y+13);
+            if(i==0&&S.D==0){
+                Box(x+12,y+12,143,30,Dark,238,2);
+                T("Савва и Марфа",x+17,y+17,16,Hot("stable")?Light:Gold,133,1);
+                Add("stable",x+12,y+12,143,30,"Вернуться к разговору на конюшне");
+            }
             Box(x+5,y+136,261,217,0x15120f,150);
             Line(x+266,y+6,x+266,y+354,Edge,1,156);
             Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,204);

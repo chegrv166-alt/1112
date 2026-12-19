@@ -95,25 +95,7 @@ namespace Oprich
                 Button("inquests","Сыск · "+note,l,yy+57,273,51,0,"eye");
             }
             double offset=news==null?0:286;
-            Button("close",game.PendingHorseshoe?"Кто-то стучит в дверь":"Ход "+(S.D+1),l+offset,yy+57,span-offset,51,1,"sun");
-        }
-        void Horseshoe()
-        {
-            var episode=game.Book.Horseshoe;
-            double w=785,h=682,x=(W-w)/2,y=(H-h)/2,l=x+42,span=w-84;
-            Cover(x,y,w,h,false);
-            Pic("scene0",x+5,y+5,w-10,174,.44);
-            Wash(x+5,y+94,w-10,86,Dark,Dark,0,255);
-            Cap("После первой печати   ·   Москва",l,y+177,span);
-            T("Подкова у двери",l,y+208,37,Light,span);
-            Para(game.HorseshoeRoute==1?episode.Patrol:episode.Offering,l,y+264,span,21,Paper,90);
-            for(int i=0;i<episode.Options.Length;i++){
-                var opt=episode.Options[i];
-                double yy=y+361+i*82;
-                Button("horseshoe:"+(i+1),opt.Title,l,yy,span,45);
-                T(opt.Promise,l+8,yy+49,16,Paper,span-16,1);
-            }
-            Button("close","Назад к докладу",l,y+624,216,39);
+            Button("close",game.PendingHorseshoe?"Впустить Марфу с Арбата":"Ход "+(S.D+1),l+offset,yy+57,span-offset,51,1,"sun");
         }
         void End()
         {
@@ -149,7 +131,8 @@ namespace Oprich
                 return;
             }
             int d=count-1-page;var e=S.History[d];var day=game.Book.Days[d];
-            T("Ход "+(d+1)+"  ·  "+CalendarDate.Range(d),l+260,y+66,20,Gold,span-260,2);
+            Button("remember","Савва и Марфа",l+196,y+55,207,42,0,"book");
+            T("Ход "+(d+1)+"  ·  "+CalendarDate.Range(d),l+415,y+66,20,Gold,span-415,2);
             double yy=y+117;
             for(int i=0;i<3;i++)
             {
@@ -222,7 +205,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.11.1 / Тайный сыск",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.11.2 / Тайный сыск",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

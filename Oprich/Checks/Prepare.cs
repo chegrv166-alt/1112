@@ -19,6 +19,8 @@ static class Prepare
             {
                 foreach(var source in list)
                     AppendVolume(args,source);
+                if(!File.Exists("Assets/Arbat.png"))throw new FileNotFoundException("Assets/Arbat.png");
+                args.WriteLine("/resource:Assets/Arbat.png,Arbat.png");
                 var cuts=Directory.GetFiles("Assets/woodcuts","*.png");
                 var hashes=new HashSet<string>();
                 using(var sha=SHA256.Create())
