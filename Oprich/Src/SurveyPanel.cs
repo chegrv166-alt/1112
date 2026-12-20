@@ -18,7 +18,7 @@ namespace Oprich
                 for(int z=0;z<2&&!traces;z++)
                     if(game.Local(z).Town==j){activeZone=z;Show("local");return;}
             }
-            activeTown=j;Show("town");
+            OpenTown(j,S.End==""?"":"survey");
         }
 
         // An unfolded sheet uses the entire window, without the daily orders or the hand of cards.
@@ -107,8 +107,8 @@ namespace Oprich
                 if(i!=1)for(int q=0;q<(i==0?6:2);q++)Line(x+25+q*4,row+17,x+34+q*4,row+3,Terracotta);
                 T(i==0?"Опричнина":i==1?"Земщина":"Москва · две управы",x+68,row,16,Ink);
             }
-            T("Границы показаны условно.",x+21,y+149,14,Ink,266,1,false,true);
-            T("Выбери город на карте.",x+21,y+170,14,Ink,266,1,true,true);
+            T("Границы показаны условно.",x+21,y+141,13,Ink,266,1,false,true);
+            Button("town:"+TownIndex[0],"Листать города   ·   "+TownIndex.Length,x+14,y+160,280,34,0,"book");
             Button("close",S.End==""?"К делам":"К исходу партии",W-211,32,179,48,0,"back");
         }
     }

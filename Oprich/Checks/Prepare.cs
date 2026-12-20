@@ -48,6 +48,18 @@ static class Prepare
                     args.WriteLine("/resource:"+path+",inquest-"+name);
                 }
                 Console.WriteLine("OK: 10 distinct investigation prints.");
+                var towns=Directory.GetFiles("Assets/towns","*.png");
+                using(var sha=SHA256.Create())
+                foreach(string file in towns.OrderBy(f=>f,StringComparer.Ordinal)){
+                    var name=Path.GetFileName(file);
+                    if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^[a-z-]+\.png$"))
+                        throw new InvalidDataException("Invalid town print name: "+name);
+                    using(var input=File.OpenRead(file))
+                        if(!hashes.Add(BitConverter.ToString(sha.ComputeHash(input))))
+                            throw new InvalidDataException("Repeated town print: "+name);
+                    args.WriteLine("/resource:"+file+",town-"+name);
+                }
+                Console.WriteLine("OK: {0} distinct town prints.",towns.Length);
             }
             Console.WriteLine("OK: {0} complete illustrations, SHA-256 verified.",list.Length);
             return 0;

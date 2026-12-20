@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.14.0.0")]
+[assembly: AssemblyVersion("0.15.0.0")]
 
 namespace Oprich
 {
@@ -214,7 +214,8 @@ namespace Oprich
                 return;
             }
             if(screen=="survey"&&S.End!=""){Show("end");return;}
-            if(screen=="town"&&S.End!=""){Show("survey");return;}
+            if(screen=="townPrint"){Show("town");page=townHistoryPage;return;}
+            if(screen=="town"){Show(townFrom);return;}
             if(screen=="memory"||screen=="memoryNight"){
                 Show("log");page=chroniclePage;return;
             }
@@ -373,7 +374,10 @@ namespace Oprich
                     if(screen=="lands"&&game.Post(null))Save();
                     break;
                 case "locate":Locate(n);break;
-                case "town":activeTown=n;Show("town");break;
+                case "town":OpenTown(n,screen);break;
+                case "townPrint":townHistoryPage=page;Show("townPrint");break;
+                case "prevTown":TurnTown(-1);break;
+                case "nextTown":TurnTown(1);break;
                 case "local":activeZone=n;Show("local");break;
                 case "writ":
                     if(game.Accept(new Writ{Zone=activeZone,Choice=n})){
@@ -544,6 +548,10 @@ namespace Oprich
             if(k==Key.F11){Fullscreen();return;}
             if(screen==""&&caseId<0&&k==Key.Home){Home();InvalidateVisual();return;}
             if(k==Key.F1&&screen==""){Do("rules");return;}
+            if((screen=="town"||screen=="townPrint")&&(k==Key.Left||k==Key.Right)){
+                if(!e.IsRepeat)TurnTown(k==Key.Right?1:-1);
+                return;
+            }
             if(screen=="prologue"&&(k==Key.Left||k==Key.Right)){
                 if(!e.IsRepeat)TurnPrologue(k==Key.Right?1:-1);
                 return;

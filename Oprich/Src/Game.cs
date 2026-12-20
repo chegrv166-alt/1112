@@ -8,7 +8,7 @@ using System.Runtime.Serialization.Json;
 namespace Oprich
 {
     // Only story data is embedded. The executable never evaluates scripts.
-    public class Town { public string Name, From, Note; public int Land; public double X, Y; public bool Far; }
+    public class Town { public string Name, From, Note, Detail, Heading, Print; public int Land; public double X, Y; public bool Far; }
     public class Agent
     {
         public int Id, Day, Frame, Frames, Rows;

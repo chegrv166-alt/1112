@@ -57,6 +57,7 @@ namespace Oprich
                 else if(screen=="local") HearingPanel();
                 else if(screen=="woodcut") WoodcutPanel();
                 else if(screen=="town") TownPanel();
+                else if(screen=="townPrint") TownPrintPanel();
                 else if(screen=="survey") SurveyPanel();
                 else if(screen=="lands") LandPanel();
                 else Menu();

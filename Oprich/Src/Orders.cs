@@ -53,7 +53,12 @@ namespace Oprich
             }
             Box(x+5,y+136,261,217,0x15120f,150);
             Line(x+266,y+6,x+266,y+354,Edge,1,156);
-            Icon("pin",x+21,y+143,17);Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,204);
+            string city="town:"+c.Town;
+            Icon("pin",x+21,y+143,17);
+            Cap(town.Name+"   ·   "+game.PlaceName(c.Town,S.D),x+45,y+141,188);
+            T("›",x+238,y+132,27,Hot(city)?Light:Gold,18,1);
+            Line(x+44,y+162,x+233,y+162,Hot(city)?Gold:Edge);
+            Add(city,x+13,y+136,245,32,"О городе   ·   "+town.Name+"   ·   Открыть гравюру и летопись");
             T(c.Name,x+21,y+172,27,Light,226);
             Para(c.Text,x+21,y+215,226,17.5,Paper,127);
             IconButton("close","close",x+w-51,y+7,"Закрыть дело    ·    Esc");

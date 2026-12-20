@@ -93,7 +93,8 @@ namespace Oprich
             var h=game.Local(z);var town=game.Book.Towns[h.Town];
             double w=912,height=518,x=(W-w)*.5,y=(H-height)*.5,l=x+34,span=w-68;
             Cover(x,y,w,height);
-            Cap(game.LandName(h.Town)+"   ·   "+town.Name,l,y+28,span-178);
+            Cap(game.LandName(h.Town)+"   ·   "+town.Name,l,y+28,span-343);
+            Button("town:"+h.Town,"О городе",l+span-324,y+19,141,37,0,"book");
             HistoryNote(h.Basis,x+w-196,y+24);
             Woodcut(3+z,l+span-312,y+66,312);
             T(h.Title,l,y+62,33,Light,span-336);
@@ -123,30 +124,6 @@ namespace Oprich
             if(mine)Button("unwrite","Отозвать",l+174,y+431,147,52);
             if(game.TreasuryOpen)Button("treasury","Казна · "+game.Spendable,l+329,y+431,141,52);
             Button("close","К карте",l+span-172,y+431,172,52,1);
-        }
-
-        void TownPanel()
-        {
-            var town=game.Book.Towns[activeTown];
-            var history=game.Marks().Where(t=>t.Town==activeTown).Reverse().ToArray();
-            int pages=Math.Max(1,(history.Length+2)/3);
-            double w=666,h=history.Length==0?336:334+Math.Min(history.Length,3)*93,
-                x=(W-w)*.5,y=(H-h)*.5,l=x+33,span=w-66;
-            Cover(x,y,w,h);
-            Cap(game.LandName(activeTown)+"   ·   Городская летопись",l,y+27,span-36);
-            T(town.Name,l,y+60,32,Light,span-87);Hamlet(x+w-81,y+98,1.8,activeTown);
-            Para(town.Note,l,y+126,span,18,Paper,89);
-            double yy=y+216;
-            if(history.Length==0)T("Записей пока нет.",l,yy,17,Muted);
-            foreach(var t in history.Skip(page*3).Take(3)){
-                Line(l,yy,l+span,yy,Edge);
-                T("Ход "+t.Day+"   ·   "+t.Caption,l,yy+9,20,t.Kind==2?Red:Gold,span-208);
-                Values(t.Delta,l+span-202,yy+12,202,true,15);
-                T(t.Case+"   ·   "+t.Action,l,yy+46,17,Light,span);
-                yy+=93;
-            }
-            if(pages>1)Pager(l,y+h-71,span,pages);
-            else Button("close","К карте",l,y+h-72,span,46,1);
         }
     }
 }

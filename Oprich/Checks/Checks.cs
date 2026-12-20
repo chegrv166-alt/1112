@@ -835,6 +835,7 @@ new[]{1,1,1,2,0,2,0}
         {
             var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);Treason(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
+            new Board(new Game(c),null).DemoTowns(args.Contains("--screens"));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
             foreach(int action in new[]{2,3})
@@ -908,6 +909,46 @@ new[]{1,1,1,2,0,2,0}
             Snapshot(capture?"Turn11":null,1366,768);
             Tap("case:0");
             Checks.Must(caseId==0,"open royal mission after restart");
+        }
+        public void DemoTowns(bool capture)
+        {
+            var towns=game.Book.Towns;
+            var files=typeof(Board).Assembly.GetManifestResourceNames().Where(n=>n.StartsWith("town-"));
+            var keys=new HashSet<string>(files);
+            Checks.Must(towns.Length==44&&keys.Count==towns.Length&&
+                towns.Select(t=>t.Note).Distinct().Count()==towns.Length&&towns.Select(t=>t.Detail).Distinct().Count()==towns.Length,
+                "unique descriptions and plates");
+            Tap("survey");Tap("town:"+TownIndex[0]);
+            for(int i=0;i<towns.Length;i++){
+                var town=towns[activeTown];
+                Checks.Must(activeTown==TownIndex[i]&&keys.Remove("town-"+town.Print+".png")&&
+                    !String.IsNullOrWhiteSpace(town.Heading)&&town.Note.Length>=100&&town.Detail.Length>=100,"missing town "+town.Name);
+                var art=TownPrint();
+                Checks.Must(art.PixelWidth>=600&&Math.Abs(art.PixelWidth/(double)art.PixelHeight-2)<.08,"town aspect "+town.Name);
+                if(capture&&town.Print=="murom")Snapshot("Murom",1366,768);
+                if(capture&&town.Print=="sloboda")Snapshot("Sloboda",900,740);
+                if(capture&&town.Print=="kama")Snapshot("Kama");
+                Tap("nextTown");
+            }
+            Checks.Must(activeTown==TownIndex[0]&&keys.Count==0,"full circle of towns");
+            Tap("prevTown");Tap("townPrint");Tap("nextTown");Tap("prevTown");Tap("close");
+            Checks.Must(activeTown==TownIndex.Last()&&screen=="town","print navigation");
+            Tap("close");Checks.Must(screen=="survey","back to atlas");
+            Tap("locate:35");Tap("townPrint");if(capture)Snapshot("MuromPrint",1366,768);
+            Tap("close");Tap("close");Checks.Must(screen=="","map return");
+            Home();Tap("local:0");Tap("town:"+game.Local(0).Town);Tap("close");
+            Checks.Must(screen=="local"&&S.Writ==null,"back to petition with no action");Tap("close");
+            Tap("case:0");Tap("close");Tap("order:3");Tap("town:0");Tap("nextTown");Tap("close");
+            Checks.Must(screen==""&&caseId==0&&action==3&&selected==3&&S.Plans.Count==0,"reading leaves case alone");
+            ClearCase();Home();
+            while(S.End=="")Checks.AdvanceHunt(game);
+            Show("end");Tap("survey");
+            int most=game.Marks().GroupBy(t=>t.Town).OrderByDescending(a=>a.Count()).First().Key;
+            Tap("locate:"+most);Tap("page:1");Tap("townPrint");Tap("close");
+            Checks.Must(page==1,"preserve history page");Tap("page:0");
+            if(capture)Snapshot("TownLedger",1366,768);
+            Tap("close");Tap("close");Checks.Must(screen=="end","survey from ending");
+            Console.WriteLine("OK: 44 town prints and descriptions, reading, enlargement, active orders and history.");
         }
         public void DemoTreason(bool capture)
         {

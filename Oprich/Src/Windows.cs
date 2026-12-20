@@ -219,7 +219,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.14 / Седьмой список",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.15 / Города и земли",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }
