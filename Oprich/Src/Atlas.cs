@@ -75,6 +75,7 @@ namespace Oprich
                 new Rect(0,bottom-142,151,142),new Rect(W-281,bottom-140,281,140),
                 new Rect(W-502,Header,502,76)
             };
+            if(game.HuntKnown)reserved.Add(new Rect(W-675,Header,175,76));
             var points=towns.Select(Pin).ToArray();
             var influence=game.LandAt(S.D);
             int[] cases=game.Day.Tasks.Select(t=>t.Town).ToArray();
@@ -198,6 +199,8 @@ namespace Oprich
                 Add(id,24,y,38,38,helpText[j]);
             }
             double x=W-189;
+            if(game.HuntKnown)Button("treason",game.HuntOpen?"Измена   ·   "+game.HuntLog().Count:"Дело об измене",x-480,yy,161,43,
+                S.Hunt!=null?1:game.HuntOpen&&(S.D+1==S.HuntStart||S.D+1>=12)?2:0);
             if(game.LandsUnlocked)Button("lands","Борьба за земли",x-308,yy,157,43,S.Posting!=null?1:0);
             else{
                 Box(x-308,yy,157,43,0x211c16,246,2);

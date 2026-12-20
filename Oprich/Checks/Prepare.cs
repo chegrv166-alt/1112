@@ -24,6 +24,7 @@ static class Prepare
                 if(!File.Exists("Assets/Yard.png"))throw new FileNotFoundException("Assets/Yard.png");
                 args.WriteLine("/resource:Assets/Yard.png,Yard.png");
                 args.WriteLine("/resource:Assets/Book.png,Book.png");
+                args.WriteLine("/resource:Assets/Treason.png,Treason.png");
                 var cuts=Directory.GetFiles("Assets/woodcuts","*.png");
                 var hashes=new HashSet<string>();
                 using(var sha=SHA256.Create())

@@ -108,7 +108,7 @@ namespace Oprich
                     continue;
                 }
                 if(busy){
-                    string why=game.OnYard(who)?"занят при дворе":game.OnInquiry(who)?"ведёт сыск":game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Away(who)!=null?"в отъезде":"не в отряде";
+                    string why=game.OnYard(who)?"занят при дворе":game.OnInquiry(who)?"ведёт сыск":game.OnLandDuty(who)?"назначен поручителем":game.OnLeave(who)?"в отпуске":game.Job(who)!=null?"уже получил приказ":game.Detention(who)!=null?Lower(game.Detention(who)):game.Away(who)!=null?"в отъезде":"не в отряде";
                     T(owner+" · "+why,dx+40,mid+2,15,Muted,cw-46);
                     Hint(dx-5,yy,cw+6,rh,owner+" "+why+". Этот приказ доступен только ему.");
                     continue;
@@ -136,7 +136,8 @@ namespace Oprich
             T(a.FullName,x+85,y+363,19,Gold,298);
             T("Вклад",x+w-203,y+365,14,Muted,65,2,false,true);
             Values(game.OfficerBonus(a.Id),x+w-235,y+365,211,true,16);
-            T(a.Line(chosen.Kind,chosen.Voice),x+85,y+390,16.5,Light,w-105);
+            if(game.DoubleAgent(selected))T(risk?"Двойной агент выдаст обряд. Скрытность упадёт.":"Двойной агент отведёт подозрения.",x+85,y+390,16.5,risk?Red:Good,w-105);
+            else T(a.Line(chosen.Kind,chosen.Voice),x+85,y+390,16.5,Light,w-105);
             Line(x+20,y+422,x+w-20,y+422,Edge);
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
             Frame(bx,by,258,60,Hot("send")?Light:risk?0xc96550:Gold);
@@ -150,7 +151,8 @@ namespace Oprich
             int count=S.Plans.Count;
             double w=648,h=(count==2?753:693)+(game.TreasuryOpen?51:0),x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
-            T(count==2?"Поручения выданы":"Поручения",l,y+56,32);
+            T(count==2?"Поручения выданы":"Поручения",l,y+56,32,Light,293);
+            if(game.HuntKnown)Button("treason",S.Hunt!=null?"Измена   ·   К печати":game.HuntOpen?"Измена   ·   "+game.HuntLog().Count+" из 6":"Дело об измене",r-272,y+55,272,43,S.Hunt!=null?1:0,"eye");
             double yy=y+113;
             foreach(var p in S.Plans)
             {

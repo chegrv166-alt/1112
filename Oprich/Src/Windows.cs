@@ -47,6 +47,8 @@ namespace Oprich
             Cover(x,y,w,h,false);
             Pic("scene4",x+5,y+5,w-10,134,.43);
             Wash(x+5,y+65,w-10,75,Dark,Dark,0,255);
+            if(game.HuntKnown&&(game.HuntOpen||night.Hunt!=null||!game.HuntLog().Closed))
+                Button("treason",HuntNotice()+"   ·   Седьмой список   ›",l,y+78,span,48,0,"eye");
             Cap("После печати   ·   "+night.Title,l,y+146,span);
             T("После доклада",l,y+177,33);
             Para(night.Text,l,y+228,span,20,Light,81);
@@ -132,6 +134,7 @@ namespace Oprich
             Cover(x,y,w,h,false);
             Pic("scene"+(rite?5:story.Art),x+5,y+5,w-10,243);
             Wash(x+5,y+153,w-10,96,Dark,Dark,0,255);
+            if(game.HuntKnown)Button("treason","Дело об измене   ·   "+game.BetrayalName(),l,y+188,span,47,0,"eye");
             Cap(rite?"Чёрная книга заполнена":(win?(S.End==Game.LandEnding?"Книга закрыта":"Обет исполнен"):"Поражение")+"   ·   ход "+(S.D+1),l,y+253);
             T(rite?"Тридцать третье имя":story.Title,l,y+287,36,Light,span);
             string body=rite?"Иван скрепил доклад печатью. Чёрная книга полна. На тридцать третьей строке — "+game.NameAt(game.Book.Goal)+". Подо льдом стихли все голоса. Теперь твоя очередь говорить.":story.Text;
@@ -216,7 +219,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.13 / Книга мёртвых",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.14 / Седьмой список",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

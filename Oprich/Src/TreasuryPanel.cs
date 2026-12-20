@@ -28,6 +28,7 @@ namespace Oprich
             if(game.YardIncome>0)incoming.Add("Амбар +"+game.YardIncome);
             if(game.InquirySilver>0)incoming.Add("Сыск +"+game.InquirySilver);
             var spending=new System.Collections.Generic.List<string>();
+            if(game.HuntCost!=0)spending.Add("Приманка −1");
             if(S.Memorial!=0)spending.Add("Помин −1");
             if(game.InquirySilver<0)spending.Add("Сыск −"+(-game.InquirySilver));
             if(Game.YardPrice(S.Yard)>0)spending.Add("Двор −"+Game.YardPrice(S.Yard));

@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.13.0.0")]
+[assembly: AssemblyVersion("0.14.0.0")]
 
 namespace Oprich
 {
@@ -50,11 +50,12 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-book.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-traitor.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(!File.Exists(path)){
-                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-yard.json");
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-book.json");
+                        if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-yard.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-inquests.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-treasury.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-service.json");
@@ -66,9 +67,10 @@ namespace Oprich
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-book.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-traitor.json"); }
                     }
                     var board=new Board(game,path);
+                    if(!broken&&!File.Exists(path))board.Save();
                     var work=SystemParameters.WorkArea;
                     var window=new Window{
                         Title="Опричь   ·   "+CalendarDate.Full,Icon=board.Mark(64),Content=board,Background=Brushes.Black,
@@ -178,7 +180,7 @@ namespace Oprich
             if(notice==""&&(tipOn||help==""))timer.Stop();
         }
         public void Tell(string s){notice=s;noticeEnd=Now+2550;timer.Start();InvalidateVisual();}
-        void Save()
+        internal void Save()
         {
             if(savePath==null)return;
             try { Files.Save(S,savePath); }
@@ -224,6 +226,7 @@ namespace Oprich
                 Show("night");
                 if(game.PendingHorseshoe)return;
             }
+            if(screen=="treason"){Show(huntFrom);return;}
             if(screen=="yard"){Show(yardFrom);return;}
             if(screen=="treasury"){Show(treasuryFrom);return;}
             if(screen=="training"){Show("company");page=game.Roster().IndexOf(inspected)/RollSize;return;}
@@ -318,12 +321,16 @@ namespace Oprich
                 case "dossier":case "itabs":case "iprint":case "itrail":case "iwho":case "irule":
                 case "iclue":case "icompare":case "irecall":case "iseek":case "iverdict":
                     InquiryCommand(parts[0],n);break;
+                case "treason":OpenHunt();break;
+                case "hperson":case "hprev":case "hnext":case "hmode":case "hset":case "harrest":case "hrecruit":case "hcancel":
+                    if(screen=="treason")HuntCommand(parts[0],n);
+                    break;
                 case "yard":OpenYard();break;
                 case "ysite":case "ychief":case "ytrail":case "yconfirm":case "ycancel":
                     if(screen=="yard")YardCommand(parts[0],n);
                     break;
                 case "treasury":
-                    if(game.TreasuryOpen&&(screen==""||screen=="summary"||screen=="court"||screen=="local"||screen=="yard"||screen=="inquests")){
+                    if(game.TreasuryOpen&&(screen==""||screen=="summary"||screen=="court"||screen=="local"||screen=="yard"||screen=="treason"||screen=="inquests")){
                         treasuryFrom=screen;Show("treasury");
                     }
                     break;

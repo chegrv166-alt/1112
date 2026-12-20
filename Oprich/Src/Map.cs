@@ -50,6 +50,7 @@ namespace Oprich
                 else if(screen=="inquests") InquestDesk();
                 else if(screen=="evidencePrint") EvidencePrint();
                 else if(screen=="treasury") TreasuryPanel();
+                else if(screen=="treason") TreasonPanel();
                 else if(screen=="yard") YardPanel();
                 else if(screen=="vow") Vow();
                 else if(screen=="rules") Rules();

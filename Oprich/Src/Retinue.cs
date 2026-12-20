@@ -149,6 +149,7 @@ namespace Oprich
                 T(man.FullName,tx,b-27,20.5,pick?Gold:Light,r-tx-119);
                 string status=away!=null?away+"  ·  Весь ход":job!=null?game.Town(job.Case).Name+"  ·  В пути":"Свободен";
                 int office=Array.IndexOf(heads,id);
+                if(game.DoubleAgent(id))status+="  ·  Двойной агент";
                 if(office>=0&&game.Free(id))status+="  ·  "+Game.Services[office].Name;
                 T(status,tx,b+5,16,game.Free(id)?Good:Muted,r-tx-111,0,false,true);
                 Values(game.OfficerBonus(id),r-124,b-9,110,true,16);
@@ -211,7 +212,7 @@ namespace Oprich
         }
         void SelectOfficer(Agent a,double right,double by,double span)
         {
-            string travel=game.OnYard(a.Id)?"Занят при дворе":game.OnInquiry(a.Id)?"Ведёт сыск":game.OnLeave(a.Id)?"Отпущен со двора":game.OnLandDuty(a.Id)?"Назначен поручителем":game.Away(a.Id)!=null?"Вернётся на новом ходу":null;var current=game.Job(a.Id);
+            string travel=game.OnYard(a.Id)?"Занят при дворе":game.OnInquiry(a.Id)?"Ведёт сыск":game.OnLeave(a.Id)?"Отпущен со двора":game.OnLandDuty(a.Id)?"Назначен поручителем":game.Detention(a.Id)!=null?game.Detention(a.Id):game.Away(a.Id)!=null?"Вернётся на новом ходу":null;var current=game.Job(a.Id);
             if(travel!=null||current==null&&S.Plans.Count==2)
                 Button("close",travel??"Обе печати заняты",right,by,span,55);
             else Button("appoint",current==null?"Выбрать "+a.To:"Открыть поручение",right,by,span,55,1);

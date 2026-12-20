@@ -596,7 +596,7 @@ new[]{1,1,1,2,0,2,0}
             Must(!new Game(c,true).SetYard(Yard(Site.Stable,1))&&!g.SetYard(Yard((Site)99,1))&&
                 !g.SetYard(Yard(Site.Store,4))&&!g.SetYard(Yard(Site.Search,1,YardAction.Serve)),"reject false sites and heads");
             g.S.Version=4;
-            Must(replay.Restore(g.S)&&replay.S.Version==6&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
+            Must(replay.Restore(g.S)&&replay.S.Version==7&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
             g=replay;
             Must(g.SetYard(Yard(Site.Stable,1))&&g.Spendable==4&&!g.Free(1)&&!g.Send(0,0,1)&&
                 !g.SetYard(Yard(Site.Chapel,2))&&!g.CanInvestigate(1),"reserve officer and silver");
@@ -725,6 +725,7 @@ new[]{1,1,1,2,0,2,0}
             SavvaTurn(g);g.S.Morning=false;
             Must(g.SetMemorial(1)&&g.MemorialChange()[3]==0&&g.MemorialChange()[1]>0&&new Game(c).Restore(g.S),"quiet chapel");
             g=new Game(c);
+            g.S.HuntStart=Campaign.Turns+1; // Pre-0.14 victory fixture below.
             foreach(var r in Victory){
                 if(g.S.D==4){
                     Must(g.Send(0,2,r[2])&&g.DeadPages().Last().Title=="Дарственная"&&
@@ -742,6 +743,85 @@ new[]{1,1,1,2,0,2,0}
             old.Restart();Must(old.DeadPages().Count==0,"restart clears book");
             Console.WriteLine("OK: Book of the Dead, drafts, echoes, memorials, chapel, replay and the 33rd name.");
         }
+        internal static void AdvanceHunt(Game g)
+        {
+            int d=g.S.D;
+            SendServiceTurn(g,d);
+            Must(g.Seal(ServiceRun[d][6]),"seal hunt turn "+d);
+            g.S.Morning=false;
+        }
+        internal static Game Fifth(Campaign c,int culprit,bool search=false)
+        {
+            var g=new Game(c);
+            g.S.LetterSeed=6+culprit;
+            if(search)Must(g.SetYard(Yard(Site.Search,1)),"found search office");
+            for(int d=0;d<4;d++)AdvanceHunt(g);
+            return g;
+        }
+        static HuntOrder Warrant(int id,bool recruit=false)
+        {
+            return new HuntOrder{Person=id,Action=recruit?HuntAction.Recruit:HuntAction.Arrest};
+        }
+        static void Treason(Campaign c)
+        {
+            var g=new Game(c);
+            Must(!g.HuntKnown&&!g.SetHunt(new HuntOrder{Group=1})&&g.S.LetterSeed>0,"no hunt before six arrive");
+            for(int spy=0;spy<6;spy++){
+                g=Fifth(c,spy);
+                Must(g.HuntOpen&&g.Roster().Count==6&&!g.SetHunt(Warrant(spy))&&!g.SetHunt(new HuntOrder{Group=63})&&
+                    !g.SetHunt(new HuntOrder{Group=64})&&!g.SetHunt(new HuntOrder()),"no blind accusation, empty or illegal list");
+                while(g.HuntLog().Count>1){
+                    var h=g.HuntLog();int silver=g.Spendable;
+                    int group=Enumerable.Range(0,6).Where(h.Suspect).Take(h.Count/2).Sum(i=>1<<i);
+                    var bait=new HuntOrder{Group=group};
+                    Must(!g.SetHunt(Warrant(spy,true))&&g.SetHunt(bait)&&g.Spendable==silver-1&&!g.SetHunt(bait),"one paid test only");
+                    var restored=new Game(c);
+                    Must(restored.Restore(g.S)&&restored.S.LetterSeed==g.S.LetterSeed&&restored.S.Hunt.Group==group&&
+                        restored.BetrayalName()==""&&restored.SetHunt(null)&&restored.Spendable==silver,"reload unsent rumour and return silver");
+                    AdvanceHunt(g);
+                    Must(g.HuntLog().Count<h.Count&&g.HuntLog().Suspect(spy)&&g.HuntLog().Tests<=3&&g.BetrayalName()=="","deduction "+spy);
+                    var entry=g.S.History.Last();
+                    entry.Hit=!entry.Hit;Must(!restored.Restore(g.S),"reject forged clue");entry.Hit=!entry.Hit;
+                    Must(restored.Restore(g.S)&&restored.HuntLog().Possible==g.HuntLog().Possible,"replay clues");
+                    g=restored;
+                }
+                Must(g.SetHunt(Warrant(spy))&&g.BetrayalName()=="","warrant is secret until signed");
+                AdvanceHunt(g);
+                Must(!g.HuntOpen&&!g.Free(spy)&&g.Detention(spy)=="Под стражей"&&g.HuntChange()[0]>0&&
+                    g.BetrayalName()==g.Agent(spy).FullName&&new Game(c).Restore(g.S),"arrest and replay "+spy);
+            }
+            g=Fifth(c,5,true);
+            Must(g.LurePrice==0&&g.SetHunt(new HuntOrder{Group=7})&&g.HuntCost==0,"search office pays couriers");
+            AdvanceHunt(g);
+            Must(!g.SetHunt(new HuntOrder{Group=9})&&!g.SetHunt(Warrant(0)),"cleared men stay cleared");
+            SendServiceTurn(g,g.S.D);
+            var prior=g.Preview(0);
+            foreach(int id in new[]{3,4,5}){
+                Must(g.SetHunt(Warrant(id))&&g.Preview(0).Values.SequenceEqual(prior.Values)&&g.BetrayalName()==""&&g.SetHunt(null),
+                    "no oracle in the forecast");
+            }
+            Must(g.SetHunt(Warrant(4))&&g.Seal(0)&&g.S.Morning&&g.Detention(4)=="Под дознанием"&&
+                g.HuntLog().Possible==40&&g.HuntChange()[0]<0&&g.HuntChange()[2]<0&&!g.SetHunt(Warrant(3)),"false arrest");
+            g.S.Morning=false;AdvanceHunt(g);
+            Must(g.Free(4)&&g.SetHunt(Warrant(5)),"release after one turn and try again");
+            AdvanceHunt(g);Must(g.Detention(5)!=null&&!g.HuntLeak(g.S.D)&&new Game(c).Restore(g.S),"early arrest");
+            g=Fifth(c,1);
+            Must(g.SetHunt(new HuntOrder{Group=2}),"single guess");
+            AdvanceHunt(g);Must(g.SetHunt(Warrant(1,true)),"turn informant");AdvanceHunt(g);
+            Must(g.DoubleAgent(1)&&g.Send(0,0,1)&&g.HuntChange()[3]<0&&new Game(c).Restore(g.S),"misdirection");
+            g.S.Plans.Clear();
+            Must(g.Send(0,2,1)&&g.HuntChange()[3]>0,"ritual is risky");
+            g=Fifth(c,2);
+            for(int day=5;day<=13;day++){
+                Must(g.BetrayalName()==""&&g.HuntLeak(day-1)==(day==9||day==12),"leak schedule");
+                if(day==13)Must(!g.SetHunt(new HuntOrder{Group=1}),"last turn for verdict only");
+                AdvanceHunt(g);
+            }
+            Must(!g.HuntOpen&&g.HuntChange()[3]==8&&g.BetrayalName()==g.Agent(2).FullName,"deadline reveal");
+            AdvanceHunt(g);
+            Must(new Game(c).Restore(g.S),"replay missed case");
+            Console.WriteLine("OK: treason - all six culprits, partitions, sealed clues, costs, warrants, leak, recruit, deadline, replay.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -753,7 +833,7 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);Treason(c);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             view.Demo(args.Contains("--screens"));
             new Board(new Game(c),null).DemoLands(args.Contains("--screens"));
@@ -772,6 +852,7 @@ new[]{1,1,1,2,0,2,0}
             }
             new Board(veterans,null).DemoTraining(args.Contains("--screens"));
             new Board(new Game(c),null).DemoTreasury(args.Contains("--screens"));
+            new Board(Checks.Fifth(c,5),null).DemoTreason(args.Contains("--screens"));
             new Board(new Game(c),null).DemoBook(args.Contains("--screens"));
             new Board(new Game(c),null).DemoYard(args.Contains("--screens"));
             new Board(new Game(c),null).DemoInquests(args.Contains("--screens"));
@@ -827,6 +908,26 @@ new[]{1,1,1,2,0,2,0}
             Snapshot(capture?"Turn11":null,1366,768);
             Tap("case:0");
             Checks.Must(caseId==0,"open royal mission after restart");
+        }
+        public void DemoTreason(bool capture)
+        {
+            Snapshot(capture?"TreasonMap":null,1366,768);
+            Tap("treason");Tap("hperson:0");Tap("hperson:1");Tap("hperson:2");
+            Snapshot(capture?"Treason":null,1366,768);
+            Tap("hset");Tap("summary");Tap("treason");Tap("hcancel");Tap("hset");
+            Checks.Must(screen=="summary"&&S.Hunt.Group==7,"rumour from summary");
+            Tap("close");
+            Checks.AdvanceHunt(game);S.Morning=true;Show("night");
+            Snapshot(capture?"TreasonNight":null);
+            Tap("treason");Tap("hprev");Tap("hnext");Snapshot(capture?"TreasonClue":null);
+            Tap("close");Checks.Must(screen=="night","return from clue");
+            Tap("close");Tap("treason");Tap("hmode");Tap("hperson:3");Tap("harrest");
+            Tap("treason");Tap("hcancel");Tap("hmode");Tap("hperson:5");Tap("hset");
+            Checks.AdvanceHunt(game);
+            Tap("treason");Snapshot(capture?"TreasonProof":null);
+            Tap("hrecruit");Checks.AdvanceHunt(game);
+            Tap("treason");Snapshot(capture?"TreasonEnd":null,1280,720);
+            Checks.Must(game.DoubleAgent(5)&&game.HuntLog().Closed,"recruit through controls");Tap("close");
         }
         public void DemoBook(bool capture)
         {
