@@ -911,7 +911,13 @@ new[]{1,1,1,2,0,2,0}
         }
         public void DemoTreason(bool capture)
         {
+            S.Morning=true;Show("night");Tap("treason");
+            Snapshot(capture?"TreasonIntro":null);
+            Checks.Must(!zones.Any(z=>z.Id.StartsWith("hperson:")),"only read evidence after signing");
+            Tap("close");Tap("close");
             Snapshot(capture?"TreasonMap":null,1366,768);
+            var button=zones.Single(z=>z.Id=="treason").Area;
+            Checks.Must(!zones.Any(z=>(z.Id.StartsWith("local:")||z.Id.StartsWith("case:"))&&z.Area.IntersectsWith(button)),"hunt button clear of map orders");
             Tap("treason");Tap("hperson:0");Tap("hperson:1");Tap("hperson:2");
             Snapshot(capture?"Treason":null,1366,768);
             Tap("hset");Tap("summary");Tap("treason");Tap("hcancel");Tap("hset");

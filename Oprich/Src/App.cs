@@ -269,7 +269,7 @@ namespace Oprich
             if(p!=null){ OpenCase(p.Case); return; }
             if(game.OnYard(id)){OpenYard();return;}
             if(game.OnInquiry(id)){OpenDesk();return;}
-            if(!game.Free(id)){Tell(game.OnLeave(id)?"Опричник отпущен со двора.":game.OnLandDuty(id)?"Опричник назначен поручителем.":"Опричник в отъезде.");return;}
+            if(!game.Free(id)){Tell(game.Detention(id)!=null?game.Agent(id).Name+" — "+Lower(game.Detention(id))+".":game.OnLeave(id)?"Опричник отпущен со двора.":game.OnLandDuty(id)?"Опричник назначен поручителем.":"Опричник в отъезде.");return;}
             if(S.Plans.Count>=2){Show("summary");return;}
             if(game.At(caseId)!=null)ClearCase();
             selected=(caseId<0&&selected==id)?-1:id;
