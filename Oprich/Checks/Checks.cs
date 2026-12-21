@@ -1061,6 +1061,7 @@ new[]{1,1,1,2,0,2,0}
             Checks.SavvaTurn(game);Show("night");
             Snapshot(capture?"BookNews":null);Tap("arrival");Checks.Must(number==1,"echo opens its leaf");
             Tap("close");Tap("echoes");Tap("close");Tap("close");
+            Tap("answer:2");Tap("cback");
             Tap("vow");Snapshot(capture?"Book":null,1366,768);
             Tap("rememberName:1");Tap("rememberName:0");Tap("rememberName:1");Tap("close");
             Checks.Must(game.Send(0,2,3)&&game.Send(1,0,2)&&game.Accept(new Writ{Zone=0,Choice=1}),"pending new pages");
@@ -1120,6 +1121,7 @@ new[]{1,1,1,2,0,2,0}
                 Checks.Must(fileNo==0&&inquiryTab==1&&S.Morning&&game.FileAt(0).Evidence.Count==day+1,
                     "show new report even when another petition arrives");
                 Tap("close");Tap("close");
+                if(day==1){Tap("answer:2");Tap("cback");}
                 Checks.Must(screen==""&&!S.Morning,"return to map from night");
             }
             Tap("inquests");Tap("iclue:0");Tap("icompare");

@@ -143,7 +143,8 @@ namespace Oprich
             var a=new List<string>();
             if(S.Crown!=0){
                 var response=Council().Answers.FirstOrDefault(x=>x.Id==S.Crown);
-                if(response!=null)a.Add(response.Words+".");
+                if(S.D==10&&S.Crown==1)a.Add("По требованию боярина дьяк вышел. Дальнейшего разговора не слышал.");
+                else if(response!=null)a.Add(response.Words+".");
             }
             if(S.D==2&&Confessed)a.Add("За ложь удержано два серебряных.");
             if(S.D==3&&key=="case0"&&Result(4)==1)a.Add("Расписка в приёме выкупа осталась у тебя.");
