@@ -26,7 +26,7 @@ jobs:
           New-Item -ItemType Directory -Path $folder | Out-Null
           foreach ($mode in @("new","resume")) {
             if ($mode -eq "resume") {
-              Copy-Item obj/turn11.json "$folder/save-14-turns-traitor.json" -Force
+              Copy-Item obj/turn11.json "$folder/save-14-turns-crown.json" -Force
             }
             $game = Start-Process -FilePath bin/Oprich.exe -PassThru
             try {
@@ -35,6 +35,10 @@ jobs:
               $game.Refresh()
               if ($game.HasExited -or !$game.Responding -or $game.MainWindowTitle -notlike "Опричь*7077*") {
                 throw "No game window on $mode - $($game.MainWindowTitle)"
+              }
+              $saved = Get-Content -Raw -Encoding utf8 "$folder/save-14-turns-crown.json" | ConvertFrom-Json
+              if ($saved.Version -ne 8 -or ($mode -eq "resume" -and ($saved.D -ne 10 -or $saved.Intro -ne 0))) {
+                throw "Unexpected save on $mode"
               }
               Write-Host "OK $mode - $($game.MainWindowTitle)"
               if (!$game.CloseMainWindow() -or !$game.WaitForExit(10000) -or $game.ExitCode -ne 0) {
