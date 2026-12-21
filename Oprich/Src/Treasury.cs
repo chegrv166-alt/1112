@@ -56,7 +56,7 @@ namespace Oprich
             if(!TreasuryOpen)return null;
             int balance=SilverNow, spent=ReservedExpenses, wages=WagePayment;
             int collection=S.Plans.Sum(p=>Math.Max(0,Chosen(p).Silver))+Math.Max(0,LocalSilver())+Math.Max(0,InquirySilver)+YardIncome;
-            int grant=FinalTurn?0:PalaceGrant, lands=FinalTurn?0:Math.Min(MaxLandSilver,LandTonight().Count(x=>x>=LandHold));
+            int grant=CourtGrant, lands=FinalTurn?0:Math.Min(MaxLandSilver,LandTonight().Count(x=>x>=LandHold));
             // Wages go out before the next allocation and the proceeds from today's orders come in.
             return new TreasuryBill{Opening=balance,Spent=spent,Wages=wages,Collection=collection,Grant=grant,Lands=lands,
                 Closing=balance-spent-wages+collection+grant+lands};

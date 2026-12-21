@@ -15,7 +15,7 @@ using System.Threading;
 [assembly: AssemblyTitle("Опричь")]
 [assembly: AssemblyDescription(Oprich.CalendarDate.Full)]
 [assembly: AssemblyProduct("Опричь")]
-[assembly: AssemblyVersion("0.15.0.0")]
+[assembly: AssemblyVersion("0.16.0.0")]
 
 namespace Oprich
 {
@@ -50,11 +50,12 @@ namespace Oprich
                 using(var guard=new Mutex(true,@"Local\OprichDesktop_1569_Fortnights",out acquired))
                 {
                     if(!acquired){MessageBox.Show("Игра уже запущена.","Опричь");return 0;}
-                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-traitor.json");
+                    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Oprich","save-14-turns-crown.json");
                     var game=new Game(Campaign.Read(),true);
                     bool recovered=false,broken=false;
                     if(!File.Exists(path)){
-                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-book.json");
+                        string previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-traitor.json");
+                        if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-book.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-yard.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-inquests.json");
                         if(!File.Exists(previous))previous=Path.Combine(Path.GetDirectoryName(path),"save-14-turns-treasury.json");
@@ -67,7 +68,7 @@ namespace Oprich
                     {
                         recovered=Files.Load(game,path+".bak");broken=!recovered;
                         try { File.Move(path,path+".bad-"+DateTime.Now.Ticks); }
-                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-traitor.json"); }
+                        catch(IOException) { path=Path.Combine(Path.GetDirectoryName(path),"recovery-14-turns-crown.json"); }
                     }
                     var board=new Board(game,path);
                     if(!broken&&!File.Exists(path))board.Save();
@@ -205,6 +206,8 @@ namespace Oprich
         void Dismiss()
         {
             if(screen=="end")return;
+            if(screen=="council"){LeaveCouncil();return;}
+            if(screen=="royalRecord"){Show("log");page=councilPage;return;}
             if(screen=="vow"){Show(bookFrom);page=backPage;leaves=null;return;}
             if(screen=="evidencePrint"){Show("inquests");return;}
             if(screen=="inquests"){Show(inquiryFrom);return;}
@@ -236,6 +239,10 @@ namespace Oprich
                 if(game.PendingHorseshoe){Show("horseshoe");return;}
                 S.Morning=false;Save();
                 foreach(int id in game.Newcomers())Reveal(id);
+                if(game.CrownOn&&(game.NeedsAnswer||S.D==6||S.D==7||S.D==9&&(game.Favourite>=0||game.Levy(9))||
+                    S.D==11&&game.Debt||S.D>=12)){
+                    Show("");OpenCouncil();return;
+                }
             }
             if(screen=="log"||screen=="rules"||screen=="woodcut"){Show(from);return;}
             if(screen=="restart"){Show("menu");return;}
@@ -316,6 +323,8 @@ namespace Oprich
             switch(parts[0])
             {
                 case "close":Dismiss();break;
+                case "council":case "obey":case "answers":case "answer":case "record":case "cback":
+                    CrownCommand(parts[0],n);break;
                 case "inquests":OpenDesk();break;
                 case "iside":if(screen=="evidencePrint")secondPrint=!secondPrint;
                     else InquiryCommand(parts[0],n);break;
@@ -401,6 +410,11 @@ namespace Oprich
                         var proposal=game.FindOrder(caseId,action);
                         if(proposal!=null&&!game.CanPayOrder(proposal)){Tell("Не хватает серебра. Проверь казну.");break;}
                     }
+                    if(caseId>=0&&selected>=0&&game.RoyalBlock(caseId,action,selected)){
+                        if(game.ReservedSeal)OpenCouncil();
+                        else Tell("Этот опричник поручился за беглецов. Обряд сегодня ему не доверить.");
+                        break;
+                    }
                     if(game.Send(caseId,action,selected)){
                         string t=game.Agent(selected).Name+"   ·   "+game.Town(caseId).Name+"   ·   Поручение принято";
                         Save();ClearCase();
@@ -409,7 +423,7 @@ namespace Oprich
                 case "undo":
                     var p=game.At(n);
                     if(p!=null){
-                        S.Plans.Remove(p);OpenCase(n,p.Person);
+                        game.RecallPlan(p);OpenCase(n,p.Person);
                         if(game.FindOrder(n,p.Action)!=null)action=p.Action;
                         Save();
                     }
@@ -439,9 +453,13 @@ namespace Oprich
                     if(caseId<0&&selected==inspected)selected=-1;
                     Choose(inspected);break;
                 case "rules":case "log":case "woodcut":from=screen;Show(parts[0]);break;
-                case "court":if(S.Plans.Count==2){report=0;Show("court");}break;
+                case "court":if(S.Plans.Count==2){
+                    if(game.NeedsAnswer)OpenCouncil(true);
+                    else{report=0;Show("court");}
+                }break;
                 case "say":report=n;warning=false;break;
                 case "stamp":
+                    if(game.NeedsAnswer){OpenCouncil(true);break;}
                     var f=game.Preview(report);
                     if(!warning&&Game.IsDefeat(f.End)){warning=true;break;}
                     sealStart=Now;pressedSeal=false;timer.Start();break;

@@ -51,6 +51,7 @@ namespace Oprich
                 Button("treason",HuntNotice()+"   ·   Седьмой список   ›",l,y+78,span,48,0,"eye");
             Cap("После печати   ·   "+night.Title,l,y+146,span);
             T("После доклада",l,y+177,33);
+            if(!String.IsNullOrEmpty(night.Account))Button("log","Приписка дьяка  ›",l+span-244,y+174,244,42,0,"book");
             Para(night.Text,l,y+228,span,20,Light,81);
             var records=game.DeadPages(false);
             var arrival=records.FirstOrDefault(a=>a.Fresh);
@@ -171,9 +172,9 @@ namespace Oprich
                 var p=e.Plans.FirstOrDefault(t=>t.Case==i);
                 var c=game.See(i,d);
                 Line(l,yy,l+span,yy,Edge);
-                T(game.Town(i,d).Name+"   ·   "+(p==null?"Без приказа":game.Agent(p.Person).Name),l,yy+10,19,Gold,315);
+                T(game.Town(i,d).Name+"   ·   "+(p==null?game.NoOrder(i,d):game.Agent(p.Person).Name),l,yy+10,19,Gold,315);
                 T(p==null?c.Name:game.Chosen(p,d).Name,l,yy+39,17,Paper,327);
-                Values(p==null?Game.Omission(c,e.Yard):game.Impact(p,d),l+335,yy+26,span-335,true,16);
+                Values(p==null?game.Unsent(i,d):game.Impact(p,d),l+335,yy+26,span-335,true,16);
                 yy+=73;
             }
             Line(l,yy,l+span,yy,Edge);
@@ -184,7 +185,10 @@ namespace Oprich
                 T(game.Book.Towns[local.Town].Name+"  ·  "+pick.Text,l,yy+11,17,Gold,417);
                 Values(pick.Cost,l+429,yy+11,span-429,true,16);
             }
-            Cap(e.Title,l,yy+55);Para(e.Text,l,yy+85,span,19,Paper,e.Inquiry==null&&e.Yard==null?86:64);
+            Cap(e.Title,l,yy+55,span-220);
+            T("Слова под печатью  ›",l+span-214,yy+52,18,Hot("record")?Light:Gold,214,2);
+            Add("record",l+span-218,yy+44,218,36,"Прочесть свой доклад и приписку дьяка");
+            Para(e.Text,l,yy+85,span,19,Paper,e.Inquiry==null&&e.Yard==null?86:64);
             if(e.Inquiry!=null)T("Сыск · "+game.InquiryTitle(e.Inquiry),l,yy+153,16,Gold,e.Yard==null?span:320);
             if(e.Yard!=null)T(game.YardTitle(e.Yard),l+(e.Inquiry==null?0:330),yy+153,16,Gold,e.Inquiry==null?span:span-330);
             Totals(l,yy+186,span,e.Values,e.Delta);
@@ -219,7 +223,7 @@ namespace Oprich
             var ids=new[]{"close","prologue","rules","sound","full","restart","quit"};
             var titles=new[]{"К игре","Пролог","Как играть",S.Muted?"Звук выключен":"Звук включён",full?"Играть в окне":"На весь экран   ·   F11","Начать заново","Выйти из игры"};
             for(int r=0;r<ids.Length;r++)Button(ids[r],titles[r],l,y+177+61*r,span,51,r==0?1:0);
-            T("Автосохранение   ·   0.15 / Города и земли",l,y+h-48,16,Muted,span,1,false,true);
+            T("Автосохранение   ·   0.16 / Царь помнит",l,y+h-48,16,Muted,span,1,false,true);
         }
     }
 }

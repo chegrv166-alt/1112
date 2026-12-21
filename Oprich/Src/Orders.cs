@@ -65,7 +65,7 @@ namespace Oprich
             Line(x+6,y+354,x+w-6,y+354,Edge);
             if(job!=null||S.Plans.Count==2)
             {
-                Cap(job==null?"Без приказа":"Поручение выдано",dx,y+18,160);
+                Cap(job==null?game.NoOrder(i):"Поручение выдано",dx,y+18,160);
                 if(job!=null)
                 {
                     Portrait(job.Person,dx,y+70,65);
@@ -80,7 +80,7 @@ namespace Oprich
                 else
                 {
                     T("Обе печати заняты",dx,y+103,25,Light);
-                    Values(Game.Omission(c,S.Yard),dx,y+152,cw);
+                    Values(game.Unsent(i),dx,y+152,cw);
                     Para("Можно отозвать одного из посланников и поручить ему это дело.",dx,y+203,cw,19);
                 }
                 Button(S.Plans.Count==2?"summary":"close",S.Plans.Count==2?"Сверить поручения":"Вернуться к карте",x+20,y+372,w-40,55,1);
@@ -130,7 +130,7 @@ namespace Oprich
                 if(cover!=0)helpText+=cover<0?" В этом округе у тебя есть прикрытие.":" В этом округе управа настороже.";
                 Add(cmd,dx-5,yy,cw+6,rh,helpText);
             }
-            T("Без приказа",dx,y+317,17,Muted);Values(Game.Omission(c,S.Yard),dx+118,y+317,cw-120,true,16);
+            T(game.NoOrder(i),dx,y+317,17,Muted);Values(game.Unsent(i),dx+118,y+317,cw-120,true,16);
             double bx=x+w-278,by=y+431;
             var chosen=game.FindOrder(i,action)??c.Orders.First(o=>!o.Agent.HasValue);
             Para(town.Name+"  →  "+Lower(chosen.Name),x+21,by+9,bx-x-38,19,Paper,52);
@@ -141,7 +141,9 @@ namespace Oprich
             T(a.FullName,x+85,y+363,19,Gold,298);
             T("Вклад",x+w-203,y+365,14,Muted,65,2,false,true);
             Values(game.OfficerBonus(a.Id),x+w-235,y+365,211,true,16);
-            if(game.DoubleAgent(selected))T(risk?"Двойной агент выдаст обряд. Скрытность упадёт.":"Двойной агент отведёт подозрения.",x+85,y+390,16.5,risk?Red:Good,w-105);
+            if(game.RoyalBlock(i,chosen.Id,selected))T(game.ReservedSeal?"Эта печать нужна для указа. Нажми «Отправить», чтобы пересмотреть его.":"Поручителю нельзя вести обряд до следующего хода.",x+85,y+390,16.5,Red,w-105);
+            else if(S.D==7&&i==0&&S.Crown==1)T("Свой приказ отменит царскую защиту Луки.",x+85,y+390,16.5,Red,w-105);
+            else if(game.DoubleAgent(selected))T(risk?"Двойной агент выдаст обряд. Скрытность упадёт.":"Двойной агент отведёт подозрения.",x+85,y+390,16.5,risk?Red:Good,w-105);
             else T(a.Line(chosen.Kind,chosen.Voice),x+85,y+390,16.5,Light,w-105);
             Line(x+20,y+422,x+w-20,y+422,Edge);
             Wash(bx,by,258,60,risk?0xaf351f:Hot("send")?0xffde9c:0xe7c68d,risk?0x7d1f14:0xc39c63);
@@ -156,6 +158,8 @@ namespace Oprich
             int count=S.Plans.Count;
             double w=648,h=(count==2?753:693)+(game.TreasuryOpen?51:0),x=(W-w)/2,y=(H-h)/2,l=x+31,r=x+w-31;
             Cover(x,y,w,h);Cap("Ход "+(S.D+1)+"   ·   "+count+" из 2",l,y+27);
+            T(game.PaperTitle()+"  ›",l+237,y+22,18,Hot("council")?Light:Gold,286,2,true);
+            Add("council",l+220,y+10,312,40,"Проверить распоряжения государя");
             T(count==2?"Поручения выданы":"Поручения",l,y+56,32,Light,293);
             if(game.HuntKnown)Button("treason",S.Hunt!=null?"Измена   ·   К печати":game.HuntOpen?"Измена   ·   "+game.HuntLog().Count+" из 6":"Дело об измене",r-272,y+55,272,43,S.Hunt!=null?1:0,"eye");
             double yy=y+113;
@@ -176,8 +180,8 @@ namespace Oprich
             for(int i=0;i<3;i++)if(game.At(i)==null){
                 var c=game.See(i);string id="case:"+i;
                 if(Hot(id))Box(l,yy,r-l,50,Edge,126);
-                T(game.Town(i).Name+"  ·  "+c.Name,l,yy+11,19,Light,368);
-                Values(Game.Omission(c,S.Yard),l+384,yy+13,r-l-384,true);
+                T(game.Town(i).Name+"  ·  "+(game.Steward(S.D,i)?game.NoOrder(i):c.Name),l,yy+11,19,Light,368);
+                Values(game.Unsent(i),l+384,yy+13,r-l-384,true);
                 Add(id,l,yy,r-l,50);Line(l,yy+49,r,yy+49,Edge);yy+=52;
             }
             T("Война   ·   "+game.Day.Front,l,yy+14,18,Muted);Values(game.War(),l+390,yy+14,r-l-390,true);
@@ -258,10 +262,11 @@ namespace Oprich
             Pic("scene4",x+5,y+5,480,214);
             Wash(x+5,y+134,480,86,Dark,Dark,0,255);Line(split,y+5,split,y+h-5,Edge);
             Cap("Ход "+(S.D+1)+"   ·   Аудиенция",x+33,y+230);
+            if(sealStart<0)Button("council",game.PaperTitle(),x+217,y+260,235,44,0,"crown");
             T("Иван IV",x+32,y+263,36);
             Para(game.CourtScene(),x+33,y+320,416,19,Paper,82);
             Line(x+33,y+420,split-34,y+420,Edge);
-            Para("«"+game.Day.Speech+"»",x+33,y+443,416,25,Light,147);
+            Para("«"+game.RoyalSpeech()+"»",x+33,y+443,416,25,Light,147);
             Cap("К концу хода   ·   с докладом",x+33,y+598);
             Totals(x+17,y+638,451,f.Values,f.Delta);
             Cap("Государева грамота",l,y+27);T("Что доложить?",l,y+57,32);
@@ -302,6 +307,13 @@ namespace Oprich
             string caption=lost?"Поражение   ·   "+game.Book.Endings.First(o=>o.Key==f.End).Title:
                 f.End==Game.LandEnding?"Четыре земли готовы поручиться. Книга может остаться закрытой.":
                 f.End=="rite"?"Обряд готов. Осталось скрепить доклад.":"Стрелки показывают влияние ответа, даже если оценка осталась прежней.";
+            if(!lost&&!game.FinalTurn){
+                if(S.D==6&&game.Pledge!=Game.Duty.None)caption=game.Terms();
+                else if(S.D==2&&game.Confessed)caption="За признание царь удержит два серебряных из ближайшей выдачи.";
+                else if(S.D==7&&S.Crown==1)caption="Иван сам допросит Луку и оставит у себя копию.";
+                else if(S.D==9&&game.Levy(9)&&game.At(2)==null)caption="Стрельцы возьмут скобы. Долг за железо останется на тебе.";
+                else if(f.Report.Key.StartsWith("case"))caption="Иван запомнит твои слова и имя посланника.";
+            }
             T(caption,l,y+639,16,lost?Red:Muted,span,0,false,true);
             if(sealStart<0){
                 Button("close","К карте",l,y+684,145,54);

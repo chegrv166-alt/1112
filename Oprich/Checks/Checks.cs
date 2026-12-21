@@ -596,7 +596,7 @@ new[]{1,1,1,2,0,2,0}
             Must(!new Game(c,true).SetYard(Yard(Site.Stable,1))&&!g.SetYard(Yard((Site)99,1))&&
                 !g.SetYard(Yard(Site.Store,4))&&!g.SetYard(Yard(Site.Search,1,YardAction.Serve)),"reject false sites and heads");
             g.S.Version=4;
-            Must(replay.Restore(g.S)&&replay.S.Version==7&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
+            Must(replay.Restore(g.S)&&replay.S.Version==8&&replay.YardHeads().All(h=>h<0),"migrate prior journal");
             g=replay;
             Must(g.SetYard(Yard(Site.Stable,1))&&g.Spendable==4&&!g.Free(1)&&!g.Send(0,0,1)&&
                 !g.SetYard(Yard(Site.Chapel,2))&&!g.CanInvestigate(1),"reserve officer and silver");
@@ -822,6 +822,79 @@ new[]{1,1,1,2,0,2,0}
             Must(new Game(c).Restore(g.S),"replay missed case");
             Console.WriteLine("OK: treason - all six culprits, partitions, sealed clues, costs, warrants, leak, recruit, deadline, replay.");
         }
+        // Reach a real audience with identical signed plans, varying only report and visitor.
+        internal static Game CouncilRun(Campaign c,int branch,int before)
+        {
+            var g=new Game(c);g.S.LetterSeed=9;
+            for(int i=0;i<before;i++){
+                if(i==1)Must(g.ChooseHorseshoe(branch%2+1),"answer petition");
+                g.S.Morning=false;
+                int report=ServiceRun[i][6];
+                if(i==0){Must(g.Send(0,2,3)&&g.Send(1,0,0),"first papers");report=branch/2;}
+                else if(i==6){
+                    Must(g.Send(0,branch==1?1:0,3)&&g.Send(1,3,2),"royal word");
+                    Must(g.AnswerCrown(1),"read pardon");
+                }
+                else if(i==7&&g.Inspector)Must(g.Send(0,0,5)&&g.Send(2,0,3),"clerk hears Luka");
+                else if(i==9)Must(g.Send(0,1,1)&&g.Send(2,8,4),"trip and subsidy");
+                else if(i==12)Must(g.Send(0,8,0)&&g.Send(1,0,4),"confront witness");
+                else if(i==13){
+                    Must(g.Send(0,0,1)&&g.Send(2,0,3),"last page");
+                    report=g.Reports().FindIndex(r=>r.Key==(g.Matched?"imprints":"mother"));
+                }
+                else if(i>9)Must(g.Send(0,0,1)&&g.Send(1,0,3),"after Tula");
+                else SendServiceTurn(g,i);
+                if(i==2||i==7&&g.Grace||i==8||i==10)Must(g.AnswerCrown(i==10?2:1),"reply "+i);
+                var f=g.Preview(report);
+                Must(g.Seal(report)&&g.S.Values.SequenceEqual(f.Values)&&g.S.History.Last().Statement==f.Report.Text,"statement "+i);
+                if(i==6)Must(g.S.History.Last().Crown==1&&g.Kept==(branch==0||branch==2),"fulfilment");
+                if(i==7)Must(g.FirstHearing==new[]{Game.Testimony.None,Game.Testimony.Clerk,Game.Testimony.Protection,Game.Testimony.Clerk}[branch],"who heard Luka");
+                if(i==8)Must(g.Favourite>=0&&g.Away(g.Favourite)=="У государя","favourite");
+                Must(i==13||g.S.End=="","royal campaign survived "+i);
+            }
+            return g;
+        }
+        static void RoyalChecks(Campaign c)
+        {
+            var seen=new HashSet<string>();
+            for(int b=0;b<4;b++){
+                var a=CouncilRun(c,b,2);a.S.Morning=false;
+                Must(seen.Add(a.Council().Title)&&a.NeedsAnswer,"distinct audiences");
+                Must(!a.AnswerCrown(10)&&a.AnswerCrown(2)&&a.TreasuryTonight().Grant==(b==0?2:4),"confession");
+                Must(a.AnswerCrown(1)&&a.TreasuryTonight().Grant==4,"change answer");
+                for(int n=3;n<=14;n++){
+                    var g=CouncilRun(c,b,n);var copy=new Game(c);
+                    Must(copy.Restore(g.S)&&copy.S.History.Last().Account==g.S.History.Last().Account&&
+                        copy.SilverNow==g.SilverNow&&copy.S.Values.SequenceEqual(g.S.Values),"replay crown "+n);
+                }
+            }
+            var h=CouncilRun(c,0,6);h.S.Morning=false;
+            Must(h.ReservedSeal&&!h.Send(0,1,0)&&h.Send(1,3,2)&&!h.Send(2,0,1),"binding seal");
+            Must(h.AnswerCrown(11)&&h.ChangeSeal(true)&&h.Send(2,0,1)&&!h.ChangeSeal(false),"defy");
+            Must(new Game(c).Restore(h.S),"defiance draft");
+            h.RecallPlan(h.At(2));
+            Must(h.ChangeSeal(false)&&h.Send(0,0,3)&&h.Seal(0),"change mind");
+            h.S.Morning=false;
+            Must(!h.Send(0,2,1)&&h.Send(0,0,1)&&h.Send(2,0,3)&&h.Seal(0)&&h.FirstHearing==Game.Testimony.Private,"surety and private record");
+            Must(new Game(c).Restore(h.S),"save private record");
+            var g8=CouncilRun(c,2,7);g8.S.Morning=false;
+            Must(g8.AnswerCrown(1)&&g8.Steward(7,0)&&g8.Unsent(0)[0]==0&&g8.Send(0,0,1)&&g8.S.Crown==2&&!g8.AnswerCrown(1),"no double help");
+            var g9=CouncilRun(c,0,8);g9.S.Morning=false;
+            Must(g9.AnswerCrown(2),"save favourite");
+            SendServiceTurn(g9,8);
+            Must(g9.Seal(0),"Tula service");
+            g9.S.Morning=false;
+            Must(g9.ReservedSeal&&g9.Send(2,1,g9.Favourite)&&g9.Send(0,1,1)&&g9.CrownChange()[0]>0,"favourite duty");
+            Must(new Game(c).Restore(g9.S),"Tula service replay");
+            g9.S.History[8].Crown=42;
+            Must(!new Game(c).Restore(g9.S),"reject spurious decision");
+            var old=CouncilRun(c,0,2);old.S.Morning=false;old.S.Version=7;
+            Must(old.Send(1,1,4),"legacy pending");
+            var next=new Game(c);
+            Must(next.Restore(old.S)&&next.S.CrownStart==4&&!next.CrownOn&&next.Pledge==Game.Duty.None,"legacy turn has no oath");
+            Must(next.Send(2,0,3)&&next.Seal(0)&&next.CrownOn&&new Game(c).Restore(next.S),"enable on next complete turn");
+            Console.WriteLine("OK: Crown, four audiences, orders, favour, alternate testimony, final replies, migration and 48 replays.");
+        }
         static void WriteIcon(BitmapSource icon)
         {
             using(var outFile=new BinaryWriter(File.Create("obj/seal.ico")))
@@ -833,7 +906,9 @@ new[]{1,1,1,2,0,2,0}
         }
         public static int Run(string[] args)
         {
-            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);Treason(c);
+            var c=Campaign.Read();Reference(c);Cases(c);Play(c);Districts(c);Horseshoe(c);Lands(c);Service(c);Treasury(c);Inquests(c);Yards(c);DeadBook(c);Treason(c);RoyalChecks(c);
+            foreach(int turn in new[]{3,7,8,9,13,14})
+                new Board(CouncilRun(c,turn>=8?2:0,turn-1),null).DemoCouncil(args.Contains("--screens"),turn);
             var view=new Board(new Game(c,true),null);WriteIcon(view.Mark(256));
             new Board(new Game(c),null).DemoTowns(args.Contains("--screens"));
             view.Demo(args.Contains("--screens"));
@@ -1105,6 +1180,35 @@ new[]{1,1,1,2,0,2,0}
             Tap("close");
             Checks.Must(screen=="","back to campaign map");
         }
+        public void DemoCouncil(bool capture,int turn)
+        {
+            Tap("close");Checks.Must(screen=="council","council on "+turn);
+            if(turn==3){
+                Tap("answer:2");Checks.Must(game.CourtGrant==2,"confession grant");
+                Tap("answer:1");Checks.Must(game.CourtGrant==4,"no stale deduction");
+                Snapshot(capture?"Tsar":null,1366,768);
+                Tap("log");Tap("page:1");Tap("record");Snapshot(capture?"RoyalRecord":null);
+                Tap("close");Tap("close");Checks.Must(screen=="council","return to papers");
+                Tap("cback");Tap("council");Tap("cback");
+            }
+            if(turn==7){
+                Tap("obey");Checks.Must(S.Released,"defy");Tap("obey");Tap("cback");
+                Tap("case:1");Tap("order:3");Tap("send");Tap("council");
+                Tap("answers:1");Tap("answer:11");Tap("answers:0");Tap("answer:1");
+                Snapshot(capture?"TwoLetters":null,1366,768);
+            }
+            if(turn==8){
+                Tap("answer:1");Tap("cback");Checks.Must(S.Crown==1,"royal protection");
+                Checks.SendServiceTurn(game,7);
+                Show("summary");Tap("court");Snapshot(capture?"Protection":null);
+            }
+            if(turn==9){Tap("answer:1");Snapshot(capture?"Favourite":null,1366,768);}
+            if(turn==13){Snapshot(capture?"Luka":null,1366,768);Tap("cback");Tap("case:0");Tap("order:8");}
+            if(turn==14){
+                Tap("cback");Checks.Must(game.Send(0,0,1)&&game.Send(2,0,3),"final dispatch");
+                Show("summary");Tap("court");Tap("say:3");Snapshot(capture?"LastWord":null,1366,768);
+            }
+        }
         public void DemoHorseshoe(bool capture)
         {
             bool offering=game.HorseshoeRoute==2;
@@ -1272,7 +1376,12 @@ new[]{1,1,1,2,0,2,0}
                 CommitPending();Checks.Must(S.History.Count==i+1,"next day");
                 if(S.End==""){
                     if(capture&&S.D==2)Snapshot("Arrival");
-                    Tap("close");Tap("log");if(capture&&S.D==4)Snapshot("Journal");Tap("close");
+                    Tap("close");
+                    if(screen=="council"){
+                        if(game.NeedsAnswer)Tap("answer:"+(S.D==10?3:2));
+                        Tap("cback");
+                    }
+                    Tap("log");if(capture&&S.D==4)Snapshot("Journal");Tap("close");
                     if(capture&&S.D==4){Snapshot("Later");Tap("traces");Snapshot("TownHistory");Tap("traces");}
                     if(S.D==4){
                         Tap("company");

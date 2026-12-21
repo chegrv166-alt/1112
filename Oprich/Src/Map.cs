@@ -39,6 +39,8 @@ namespace Oprich
             {
                 zones.Clear();tips.Clear();Box(0,0,W,H,0x0c0907,183);
                 if(screen=="court") Court();
+                else if(screen=="council") CrownPanel();
+                else if(screen=="royalRecord") RoyalRecord();
                 else if(screen=="summary") Summary();
                 else if(screen=="night") Night();
                 else if(screen=="stable"||screen=="memory") Stable();
@@ -104,7 +106,7 @@ namespace Oprich
                 T(i==4?"Книга мёртвых":Stats[i],l,15,16,echo?Gold:Paper,span);
                 if(echo)Diamond(x+47,22,4,Red);
                 T(Standing(i,n),l,38,19,col,span);
-                Add(i==4?"vow":"rules",x+2,10,w-4,62,Stats[i]+"   ·   "+Standing(i,n)+". "+Warnings[i]);
+                Add(i==4?"vow":i==0?"council":"rules",x+2,10,w-4,62,(i==0?"Царь помнит · Открыть государеву палату. ":"")+Stats[i]+"   ·   "+Standing(i,n)+". "+Warnings[i]);
                 x+=w;
             }
             Line(x,17,x,65,Edge);
@@ -167,10 +169,12 @@ namespace Oprich
             T("Свободны "+ids.Count(game.Free)+" из "+ids.Count,31,y+76,16,Ink,195,0,true,true);
             Add("company",20,y+26,216,76,"Состав отряда и биографии");
             Line(30,y+109,226,y+109,Ink,1,160);
-            int request=Hot("case:"+game.Day.Want)?Terracotta:Ink;
-            Icon("crown",31,y+131,26,request);
-            Para("Царь ждёт вестей из "+game.Town(game.Day.Want).From,66,y+122,166,17,request,52);
-            Add("case:"+game.Day.Want,26,y+117,213,66);
+            int request=Hot("council")||game.ReservedSeal||game.NeedsAnswer?Terracotta:Ink;
+            Icon("crown",30,y+119,24,request);
+            T(game.PaperTitle()+"  ›",59,y+121,17,request,171,0,true);
+            Add("council",23,y+112,211,37,"Слова под печатью, указы и милости царя");
+            T("Доклад из "+game.Town(game.Day.Want).From,30,y+152,16,Hot("case:"+game.Day.Want)?Terracotta:Ink,198);
+            Add("case:"+game.Day.Want,26,y+149,210,35);
             double leftEdge=244,room=W-488,step=Math.Min(164,Math.Max(136,room/Math.Max(1,ids.Count)));
             slots=(int)Math.Floor(room/step);
             bool more=ids.Count>slots;
