@@ -105,6 +105,7 @@ namespace Oprich
             if(S.Yard!=null)return "На этот ход распоряжение уже дано.";
             if(a==null||(int)a.Site<0||(int)a.Site>=Services.Length||
                 !Enum.IsDefined(typeof(YardAction),a.Action))return "Неизвестная служба.";
+            if(OnRoyalDuty(a.Person))return "Он назначен в Тулу. Сперва сними указ в государевой палате.";
             if(S.D==8&&S.Crown==3&&(a.Runs(Site.Scribes)||a.Person==4))return "Безнин готовит для царя копию росписи.";
             var heads=YardHeads();int head=heads[(int)a.Site];
             if((a.Action==YardAction.Build)!=(head<0))return "Проверь назначение.";

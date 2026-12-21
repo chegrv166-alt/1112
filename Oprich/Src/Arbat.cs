@@ -83,7 +83,7 @@ namespace Oprich
                 var opt=episode.Options[i];
                 double yy=y+365+i*91;
                 Button("horseshoe:"+(i+1),opt.Heading(offering),l,yy,span,49);
-                T(opt.Hint(offering),l+8,yy+55,17,Paper,span-16,1);
+                T(game.CrownOn&&offering&&i==0?"Марфа сможет принести Ивану выписку с застав под твоей печатью.":opt.Hint(offering),l+8,yy+55,17,Paper,span-16,1);
             }
             Button("close","Назад к докладу",l,y+652,225,43,0,"back");
             T("Ответ Марфе не требует печати",r,y+661,17,Muted,col,2);

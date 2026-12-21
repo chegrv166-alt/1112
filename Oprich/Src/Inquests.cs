@@ -142,7 +142,7 @@ namespace Oprich
         public bool OnInquiry(int who) {return who>=0&&S.Inquiry!=null&&S.Inquiry.Person==who;}
         public bool CanInvestigate(int who)
         {
-            return S.Intro==0&&!S.Morning&&S.End==""&&S.Inquiry==null&&Free(who)&&Roster().Count(Free)>2-S.Plans.Count;
+            return S.Intro==0&&!S.Morning&&S.End==""&&S.Inquiry==null&&!OnRoyalDuty(who)&&Free(who)&&Roster().Count(Free)>2-S.Plans.Count;
         }
         public static int InquiryPrice(Lead l,int who) {return Math.Max(0,l.Price-(l.Expert==who?1:0));}
         public int InquirySilver

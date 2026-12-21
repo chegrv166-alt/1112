@@ -75,7 +75,7 @@ namespace Oprich
         public bool CanLeave(int who)
         {
             if(!TrainingAt(S.D)||S.Intro!=0||S.Morning||S.End!=""||FinalTurn||!Roster().Contains(who)||
-               Away(who)!=null||Job(who)!=null||OnLandDuty(who)||Assignments(who,S.D)<Veteran||Patronage(who,S.D)!=null)return false;
+               OnRoyalDuty(who)||Away(who)!=null||Job(who)!=null||OnLandDuty(who)||Assignments(who,S.D)<Veteran||Patronage(who,S.D)!=null)return false;
             return Roster().Count(id=>id!=who&&Away(id)==null&&Job(id)==null&&!OnLandDuty(id))>=2-S.Plans.Count;
         }
         public bool SetLeave(Leave choice)

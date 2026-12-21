@@ -973,7 +973,7 @@ new[]{1,1,1,2,0,2,0}
         {
             Snapshot(null);
             var area=zones.LastOrDefault(t=>t.Id==id);
-            Checks.Must(area!=null,"Missing control "+id+" in "+screen);
+            Checks.Must(area!=null,"Missing control "+id+" in "+screen+" turn "+(S.D+1));
             var r=area.Area;var point=new Point(r.X+r.Width/2,r.Y+r.Height/2);
             Checks.Must(Find(point).Id==id,"Covered control "+id);
             Do(id);
@@ -1194,7 +1194,7 @@ new[]{1,1,1,2,0,2,0}
             if(turn==7){
                 Tap("obey");Checks.Must(S.Released,"defy");Tap("obey");Tap("cback");
                 Tap("case:1");Tap("order:3");Tap("send");Tap("council");
-                Tap("answers:1");Tap("answer:11");Tap("answers:0");Tap("answer:1");
+                Tap("obey");Tap("obey");Tap("answers:1");Tap("answer:11");Tap("answers:0");Tap("answer:1");
                 Snapshot(capture?"TwoLetters":null,1366,768);
             }
             if(turn==8){
@@ -1379,6 +1379,7 @@ new[]{1,1,1,2,0,2,0}
                     Tap("close");
                     if(screen=="council"){
                         if(game.NeedsAnswer)Tap("answer:"+(S.D==10?3:2));
+                        if(game.ReservedSeal)Tap("obey");
                         Tap("cback");
                     }
                     Tap("log");if(capture&&S.D==4)Snapshot("Journal");Tap("close");

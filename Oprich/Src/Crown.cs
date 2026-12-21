@@ -141,9 +141,13 @@ namespace Oprich
             if(id<0||S.D<7||id!=CalledOfficer(S.D)||!CanRecall(id))return null;
             return S.D==7?"Везёт присягу":"У государя";
         }
+        public bool OnRoyalDuty(int id)
+        {
+            return PersonalTula&&!S.Released&&id==Favourite;
+        }
         public bool PersonalTula
         {
-            get { return S.D==9&&AnswerAt(9)==2&&Favourite>=0&&Away(Favourite)==null; }
+            get { return S.D==9&&AnswerAt(9)==2&&Favourite>=0&&RoadAway(Favourite)==null&&CollectingOfficer()!=Favourite; }
         }
         public bool ReservedSeal
         {
@@ -164,6 +168,7 @@ namespace Oprich
         bool HonoursReservation()
         {
             if(!ReservedSeal)return true;
+            if(S.D==9&&(OnLandDuty(Favourite)||OnInquiry(Favourite)||OnLeave(Favourite)||OnYard(Favourite)))return false;
             var p=At(ReservedSlot);
             if(p==null)return S.Plans.Count<2&&(S.D!=9||Job(Favourite)==null);
             return S.D==6?StoryOrder(p.Action)==0:p.Person==Favourite;

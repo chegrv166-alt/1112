@@ -111,7 +111,7 @@ namespace Oprich
                 var last=S.History[S.D-1];
                 if(last.Hunt!=null&&last.Hunt.Action==HuntAction.Arrest){
                     if(last.Hit){v[0]+=7;v[3]-=6;}
-                    else {v[0]-=6;v[2]-=4;}
+                    else {v[0]-=last.Hunt.Person==Favourite?10:6;v[2]-=4;}
                 }
             }
             foreach(var p in S.Plans)if(DoubleAgent(p.Person)){
